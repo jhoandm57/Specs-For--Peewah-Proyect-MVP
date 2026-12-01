@@ -176,6 +176,15 @@ void main() {
       await tester.tap(find.text('Virtual').last);
       await tester.pumpAndSettle();
 
+      // La fecha ahora es obligatoria: se acepta la que propone el calendario.
+      final dateField = find.byKey(const Key('event_date_field'));
+      await tester.ensureVisible(dateField);
+      await tester.pumpAndSettle();
+      await tester.tap(dateField);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Aceptar'));
+      await tester.pumpAndSettle();
+
       final saveButton = find.byKey(const Key('save_event_button'));
       await tester.ensureVisible(saveButton);
       await tester.pumpAndSettle();

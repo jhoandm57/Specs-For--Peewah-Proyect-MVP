@@ -12,6 +12,10 @@ import 'new_event_screen.dart';
 class EventDetailScreen extends StatefulWidget {
   final Event event;
   final AuthUser user;
+
+  /// Eventos de la organización, que llegan desde EventsScreen. Se usan para
+  /// elegir un evento base al usar este evento como referencia.
+  final List<Event> events;
   // Notifica al listado al confirmar un evento creado desde este detalle.
   final ValueChanged<Event>? onEventCreated;
   final ValueChanged<Event>? onEventUpdated;
@@ -21,6 +25,7 @@ class EventDetailScreen extends StatefulWidget {
     super.key,
     required this.event,
     required this.user,
+    required this.events,
     this.onEventCreated,
     this.onEventUpdated,
     this.onEventDeleted,
@@ -59,6 +64,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
       MaterialPageRoute<void>(
         builder: (_) => NewEventScreen(
           user: widget.user,
+          events: widget.events,
           baseEvent: _currentEvent,
           onEventCreated: widget.onEventCreated,
         ),
@@ -70,7 +76,11 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
     final updated = await Navigator.of(context).push<Event>(
       MaterialPageRoute(
         builder: (_) =>
-            NewEventScreen(user: widget.user, eventToEdit: _currentEvent),
+            NewEventScreen(
+              user: widget.user,
+              events: widget.events,
+              eventToEdit: _currentEvent,
+            ),
       ),
     );
 

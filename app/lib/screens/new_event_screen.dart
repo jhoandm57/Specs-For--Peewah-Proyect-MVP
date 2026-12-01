@@ -11,6 +11,10 @@ import 'recommendation_screen.dart';
 /// como la edición de un evento ya existente.
 class NewEventScreen extends StatefulWidget {
   final AuthUser user;
+
+  /// Eventos de la organización, que llegan desde EventsScreen (la dueña de
+  /// la lista). Esta pantalla solo los lee: no los modifica.
+  final List<Event> events;
   final Event? baseEvent;
   final Event? eventToEdit;
   final ValueChanged<Event>? onEventCreated;
@@ -19,6 +23,7 @@ class NewEventScreen extends StatefulWidget {
   const NewEventScreen({
     super.key,
     required this.user,
+    required this.events,
     this.baseEvent,
     this.eventToEdit,
     this.onEventCreated,
@@ -37,8 +42,13 @@ class _NewEventScreenState extends State<NewEventScreen> {
   EventModality? _modality;
   DateTime? _date;
 
+  // Se vuelve verdadero la primera vez que se pulsa Siguiente o Guardar con
+  // campos sin llenar. Desde ahí cada campo muestra su error, y el error se
+  // quita solo en cuanto el campo se llena.
+  bool _showErrors = false;
+
   List<Event> get _availableEvents {
-    return mockEvents
+    return widget.events
         .where((event) => event.organizationId == widget.user.organizationId)
         .toList();
   }
@@ -103,10 +113,58 @@ class _NewEventScreenState extends State<NewEventScreen> {
     }
   }
 
+  // Errores de cada campo. Devuelven null si el campo está bien o si todavía
+  // no se ha intentado continuar.
+  String? get _nameError {
+    if (!_showErrors || _name.trim().isNotEmpty) return null;
+    return 'Escribe el nombre del evento';
+  }
+
+  String? get _categoryError {
+    if (!_showErrors || _category != null) return null;
+    return 'Selecciona el tipo de evento';
+  }
+
+  String? get _modalityError {
+    if (!_showErrors || _modality != null) return null;
+    return 'Selecciona la modalidad';
+  }
+
+  String? get _attendeesError {
+    if (!_showErrors) return null;
+    final attendees = int.tryParse(_attendees.trim());
+    if (attendees != null && attendees > 0) return null;
+    return 'Escribe un número de asistentes mayor que cero';
+  }
+
+  String? get _dateError {
+    if (!_showErrors) return null;
+    if (_date == null) return 'Selecciona la fecha del evento';
+    // Al crear, la fecha debe ser hoy o después. Al editar no se exige,
+    // para poder corregir otros datos de un evento que ya pasó.
+    final today = DateUtils.dateOnly(DateTime.now());
+    if (widget.eventToEdit == null && _date!.isBefore(today)) {
+      return 'La fecha del evento debe ser futura';
+    }
+    return null;
+  }
+
+  bool get _hasErrors =>
+      _nameError != null ||
+      _categoryError != null ||
+      _modalityError != null ||
+      _attendeesError != null ||
+      _dateError != null;
+
   void _save() {
+    // Valida antes de continuar: si falta algún campo obligatorio, se
+    // muestran los errores y no se avanza.
+    setState(() => _showErrors = true);
+    if (_hasErrors) return;
+
     if (widget.eventToEdit != null) {
       final updated = widget.eventToEdit!.copyWith(
-        name: _name.trim().isEmpty ? 'Nuevo evento sin título' : _name.trim(),
+        name: _name.trim(),
         category: _category,
         modality: _modality,
         estimatedAttendees: int.tryParse(_attendees) ?? widget.eventToEdit!.estimatedAttendees,
@@ -132,6 +190,8 @@ class _NewEventScreenState extends State<NewEventScreen> {
           user: widget.user,
           draft: draft,
           baseEvent: _baseEvent,
+          // El historial para las sugerencias es la misma lista recibida.
+          history: widget.events,
           onEventCreated: widget.onEventCreated,
         ),
       ),
@@ -188,6 +248,11 @@ class _NewEventScreenState extends State<NewEventScreen> {
         category: _category,
         modality: _modality,
         date: _date,
+        nameError: _nameError,
+        categoryError: _categoryError,
+        modalityError: _modalityError,
+        attendeesError: _attendeesError,
+        dateError: _dateError,
         baseEvent: _baseEvent,
         availableEvents: _availableEvents,
         onNameChanged: (value) => setState(() => _name = value),

@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../models/auth_user.dart';
-import '../data/mock_events.dart';
 import '../data/mock_recommendations.dart';
 import '../models/event.dart';
 import '../pages/recommendation_page.dart';
@@ -18,6 +17,10 @@ class RecommendationScreen extends StatefulWidget {
   final Event draft;
   final Event? baseEvent;
 
+  /// Eventos anteriores de la organización, que llegan por el constructor
+  /// desde EventsScreen. De aquí salen los eventos similares.
+  final List<Event> history;
+
   /// Tiempo simulado de búsqueda de eventos similares.
   final Duration searchDelay;
   final ValueChanged<Event>? onEventCreated;
@@ -26,6 +29,7 @@ class RecommendationScreen extends StatefulWidget {
     super.key,
     required this.user,
     required this.draft,
+    required this.history,
     this.baseEvent,
     this.searchDelay = const Duration(milliseconds: 600),
     this.onEventCreated,
@@ -53,7 +57,7 @@ class _RecommendationScreenState extends State<RecommendationScreen> {
 
     final suggestions = suggestBlocks(
       draft: widget.draft,
-      history: mockEvents,
+      history: widget.history,
       baseEvent: widget.baseEvent,
     );
     setState(() {
@@ -93,23 +97,88 @@ class _RecommendationScreenState extends State<RecommendationScreen> {
     _goToNextStep(_eventWithDecisions());
   }
 
-  /// Aplica las decisiones al evento: un bloque rechazado queda vacío también
-  /// en la configuración operativa.
+  /// Aplica las decisiones a la configuración operativa del evento:
+  /// - un bloque rechazado deja su parte vacía;
+  /// - un bloque editado reemplaza su parte con lo que escribió el
+  ///   administrador (antes se quedaba con el contenido anterior);
+  /// - un bloque aceptado conserva la configuración que ya traía el evento.
   Event _eventWithDecisions() {
     final draft = widget.draft;
-    bool rejected(RecommendationBlockType type) => _blocks.any(
-      (block) =>
-          block.type == type &&
-          block.decision == RecommendationDecision.rechazado,
-    );
+    final form = _blockOf(RecommendationBlockType.formulario);
+    final schedule = _blockOf(RecommendationBlockType.cronograma);
+    final tasks = _blockOf(RecommendationBlockType.tareas);
 
     return draft.copyWith(
-      registrationFields: rejected(RecommendationBlockType.formulario)
-          ? const []
-          : null,
-      schedule: rejected(RecommendationBlockType.cronograma) ? const [] : null,
-      tasks: rejected(RecommendationBlockType.tareas) ? const [] : null,
+      registrationFields: switch (form?.decision) {
+        RecommendationDecision.rechazado => const [],
+        RecommendationDecision.editado => [
+          for (final item in form!.finalItems) _fieldFromItem(item),
+        ],
+        _ => null,
+      },
+      schedule: switch (schedule?.decision) {
+        RecommendationDecision.rechazado => const [],
+        RecommendationDecision.editado => [
+          for (final (index, item) in schedule!.finalItems.indexed)
+            _activityFromItem(item, index),
+        ],
+        _ => null,
+      },
+      tasks: switch (tasks?.decision) {
+        RecommendationDecision.rechazado => const [],
+        RecommendationDecision.editado => [
+          for (final (index, item) in tasks!.finalItems.indexed)
+            _taskFromItem(item, index),
+        ],
+        _ => null,
+      },
       recommendation: draft.recommendation.copyWith(blocks: _blocks),
+    );
+  }
+
+  RecommendationBlock? _blockOf(RecommendationBlockType type) =>
+      _blocks.where((block) => block.type == type).firstOrNull;
+
+  /// Convierte una línea del bloque editado en un campo del formulario.
+  /// "Teléfono (obligatorio)" queda como el campo obligatorio "Teléfono";
+  /// sin la marca, el campo queda opcional.
+  RegistrationField _fieldFromItem(String item) {
+    final isRequired = item.toLowerCase().contains('(obligatorio)');
+    final name = item
+        .replaceAll(
+          RegExp(r'\s*\((obligatorio|opcional)\)\s*$', caseSensitive: false),
+          '',
+        )
+        .trim();
+    return RegistrationField(
+      name: name.isEmpty ? item : name,
+      required: isRequired,
+    );
+  }
+
+  /// Convierte una línea del bloque editado en una actividad. Conserva el
+  /// día y la hora de la actividad que estaba en la misma posición; si es
+  /// una actividad nueva, queda el día del evento y la hora por definir.
+  ScheduleActivity _activityFromItem(String item, int index) {
+    final previous = widget.draft.schedule;
+    final old = index < previous.length ? previous[index] : null;
+    return ScheduleActivity(
+      name: item,
+      dayRelative: old?.dayRelative ?? 0,
+      time: old?.time ?? '--:--',
+    );
+  }
+
+  /// Convierte una línea del bloque editado en una tarea. Conserva el
+  /// responsable y el plazo de la tarea que estaba en la misma posición; si
+  /// es una tarea nueva, queda sin responsable y para el día del evento.
+  EventTask _taskFromItem(String item, int index) {
+    final previous = widget.draft.tasks;
+    final old = index < previous.length ? previous[index] : null;
+    return EventTask(
+      name: item,
+      responsible: old?.responsible ?? 'Sin responsable',
+      daysBeforeDue: old?.daysBeforeDue ?? 0,
     );
   }
 
@@ -122,6 +191,7 @@ class _RecommendationScreenState extends State<RecommendationScreen> {
           user: widget.user,
           draft: event,
           baseEvent: widget.baseEvent,
+          history: widget.history,
           onEventCreated: widget.onEventCreated,
         ),
       ),

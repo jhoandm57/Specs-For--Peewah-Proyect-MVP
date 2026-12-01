@@ -9,6 +9,7 @@ import '../components/event_card.dart';
 import '../components/status_badge.dart';
 import '../components/primary_button.dart';
 import '../components/secondary_button.dart';
+import '../components/surface_card.dart';
 
 class EventsPage extends StatelessWidget {
   final AuthUser user;
@@ -141,14 +142,9 @@ class _SessionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
+    // Recuadro blanco del encabezado, del componente compartido.
+    return SurfaceCard(
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.white,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.gray200),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

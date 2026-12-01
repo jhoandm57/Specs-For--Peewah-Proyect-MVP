@@ -4,6 +4,7 @@ import '../theme/app_colors.dart';
 import '../models/auth_user.dart';
 import '../components/primary_button.dart';
 import '../components/app_text_field.dart';
+import '../components/surface_card.dart';
 
 class LoginPage extends StatelessWidget {
   final String email;
@@ -76,13 +77,9 @@ class LoginPage extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 28),
-                Container(
-                  padding: const EdgeInsets.all(18),
-                  decoration: BoxDecoration(
-                    color: AppColors.white,
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: AppColors.gray200),
-                  ),
+                // Recuadro blanco del formulario, del componente compartido.
+                SurfaceCard(
+                  radius: 16,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [

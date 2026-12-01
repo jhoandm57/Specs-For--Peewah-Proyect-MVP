@@ -4,7 +4,6 @@ import '../components/primary_button.dart';
 import '../components/secondary_button.dart';
 import '../components/app_text_field.dart';
 import '../models/auth_user.dart';
-import '../data/mock_events.dart';
 import '../data/mock_recommendations.dart';
 import '../models/event.dart';
 import '../pages/temporality_page.dart';
@@ -17,6 +16,10 @@ class TemporalityScreen extends StatefulWidget {
   final AuthUser user;
   final Event draft;
   final Event? baseEvent;
+
+  /// Eventos anteriores de la organización, que llegan por el constructor
+  /// desde EventsScreen. De aquí salen las fechas de los eventos similares.
+  final List<Event> history;
   final Duration delay;
   final DateTime? simulatedNow;
   final ValueChanged<Event>? onEventCreated;
@@ -25,6 +28,7 @@ class TemporalityScreen extends StatefulWidget {
     super.key,
     required this.user,
     required this.draft,
+    required this.history,
     this.baseEvent,
     this.delay = const Duration(milliseconds: 500),
     this.simulatedNow,
@@ -56,7 +60,7 @@ class _TemporalityScreenState extends State<TemporalityScreen> {
 
     final suggestions = suggestDates(
       draft: widget.draft,
-      history: mockEvents,
+      history: widget.history,
       baseEvent: widget.baseEvent,
       now: widget.simulatedNow,
     );
