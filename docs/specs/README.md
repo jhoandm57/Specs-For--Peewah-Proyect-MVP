@@ -8,8 +8,8 @@ Actualizado: 2026-12-01 · Basadas en prd 0.2.0, requisitos 0.3.0, architectural
 - [F-04 · Revisar los bloques sugeridos](F-04-bloques-sugeridos.md) · v0.2.0 · borrador · RF-06, RF-07, RF-08, RF-09, RF-10, RF-15
 - [F-05 · Revisar las fechas sugeridas](F-05-fechas-sugeridas.md) · v0.2.0 · implementada · RF-11, RF-12, RF-13
 - [F-06 · Confirmar y guardar el evento](F-06-confirmar-evento.md) · v0.2.0 · implementada · RF-04
-- [F-07 · Consultar la configuración y las recomendaciones de un evento](F-07-consultar-evento.md) · v0.2.0 · implementada · RF-05, RF-15
-- [F-08 · Enviar recordatorios por correo](F-08-recordatorios-correo.md) · v0.2.0 · borrador · RF-14 (*Podría*)
+- [F-07 · Consultar la configuración y las recomendaciones de un evento](F-07-consultar-evento.md) · v0.3.0 · implementada · RF-05, RF-15
+- [F-08 · Enviar recordatorios por correo](F-08-recordatorios-correo.md) · v0.3.0 · borrador · RF-14 (*Podría*)
 
 ## Avance
 
