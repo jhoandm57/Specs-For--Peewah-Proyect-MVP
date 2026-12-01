@@ -38,6 +38,7 @@ void main() {
         _wrapWithApp(
           TemporalityScreen(
             user: mockAdminUser,
+            history: mockEvents,
             draft: testDraft,
             delay: Duration.zero,
           ),
@@ -61,6 +62,7 @@ void main() {
         _wrapWithApp(
           TemporalityScreen(
             user: mockAdminUser,
+            history: mockEvents,
             draft: uniqueDraft,
             delay: Duration.zero,
           ),
@@ -84,6 +86,7 @@ void main() {
         _wrapWithApp(
           TemporalityScreen(
             user: mockAdminUser,
+            history: mockEvents,
             draft: nearEvent,
             delay: Duration.zero,
           ),
@@ -103,6 +106,7 @@ void main() {
         _wrapWithApp(
           TemporalityScreen(
             user: mockAdminUser,
+            history: mockEvents,
             draft: testDraft,
             delay: Duration.zero,
           ),
@@ -127,6 +131,7 @@ void main() {
         _wrapWithApp(
           TemporalityScreen(
             user: mockAdminUser,
+            history: mockEvents,
             draft: testDraft,
             delay: Duration.zero,
           ),
@@ -185,12 +190,16 @@ void main() {
       await tester.pumpAndSettle();
     });
 
-    testWidgets('CA-1 y CA-2: Confirmar evento muestra SnackBar y guarda el evento', (tester) async {
+    testWidgets('CA-1 y CA-2: Confirmar evento muestra SnackBar y entrega el evento', (tester) async {
+      // ConfirmEventScreen ya no guarda en una lista global: entrega el
+      // evento con onEventCreated a quien la abrió (EventsScreen en la app).
+      Event? delivered;
       await tester.pumpWidget(
         _wrapWithApp(
           ConfirmEventScreen(
             user: mockAdminUser,
             draft: testDraft,
+            onEventCreated: (event) => delivered = event,
           ),
         ),
       );
@@ -203,14 +212,11 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Evento configurado'), findsOneWidget);
-      expect(find.text('Detalle del evento'), findsOneWidget);
-      expect(find.text('Congreso Innovación 2026'), findsOneWidget);
 
-      // Verificamos que se reflejó en mockEvents
-      expect(
-        mockEvents.any((e) => e.id == testDraft.id && e.status == EventStatus.configurado),
-        isTrue,
-      );
+      // Verificamos que el evento se entregó ya configurado
+      expect(delivered, isNotNull);
+      expect(delivered!.id, testDraft.id);
+      expect(delivered!.status, EventStatus.configurado);
     });
   });
 }

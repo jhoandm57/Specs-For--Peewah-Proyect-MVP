@@ -2,13 +2,13 @@ import 'package:flutter/material.dart';
 
 import '../components/confirm_dialog.dart';
 import '../models/auth_user.dart';
-import '../data/mock_events.dart';
 import '../models/event.dart';
 import '../pages/confirm_event_page.dart';
-import 'event_detail_screen.dart';
 
 /// Screen anfitriona de la confirmación final del evento (F-06).
-/// Maneja la confirmación, la persistencia en memoria y la confirmación de salida.
+/// Maneja la confirmación y la salida sin guardar. No guarda el evento en
+/// ninguna lista: se lo entrega a EventsScreen con onEventCreated, y es
+/// EventsScreen la que lo agrega a su lista y abre el detalle.
 class ConfirmEventScreen extends StatefulWidget {
   final AuthUser user;
   final Event draft;
@@ -71,13 +71,8 @@ class _ConfirmEventScreenState extends State<ConfirmEventScreen> {
       recommendation: widget.draft.recommendation,
     );
 
-    // Persistencia en memoria
-    mockEvents.removeWhere((e) => e.id == configuredEvent.id);
-    mockEvents.insert(0, configuredEvent);
-
-    // Notifica a EventsScreen
-    widget.onEventCreated?.call(configuredEvent);
-
+    // El aviso se muestra antes de entregar el evento, porque al recibirlo
+    // EventsScreen cierra esta pantalla.
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
         content: Text('Evento configurado'),
@@ -85,23 +80,14 @@ class _ConfirmEventScreenState extends State<ConfirmEventScreen> {
       ),
     );
 
-    Navigator.of(context).pushAndRemoveUntil(
-      MaterialPageRoute<void>(
-        builder: (_) => EventDetailScreen(
-          event: configuredEvent,
-          user: widget.user,
-          onEventCreated: widget.onEventCreated,
-          onEventUpdated: (updated) {
-            mockEvents.removeWhere((e) => e.id == updated.id);
-            mockEvents.insert(0, updated);
-          },
-          onEventDeleted: (deletedId) {
-            mockEvents.removeWhere((e) => e.id == deletedId);
-          },
-        ),
-      ),
-      (route) => route.isFirst,
-    );
+    // Sube el evento a EventsScreen, la dueña de la lista.
+    widget.onEventCreated?.call(configuredEvent);
+
+    // Ya se entregó el evento: se apaga el estado de carga. Si esta pantalla
+    // sigue abierta (por ejemplo, si nadie la cerró), el botón deja de girar.
+    if (mounted) {
+      setState(() => _isSaving = false);
+    }
   }
 
   @override

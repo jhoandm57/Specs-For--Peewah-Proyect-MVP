@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../theme/app_colors.dart';
+import 'surface_card.dart';
 
 class SectionCard extends StatelessWidget {
   final String title;
@@ -22,14 +23,10 @@ class SectionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
+    // El recuadro blanco viene de SurfaceCard; aquí solo va el encabezado
+    // con icono, título y subtítulo, y el contenido.
+    return SurfaceCard(
       padding: padding,
-      decoration: BoxDecoration(
-        color: AppColors.white,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.gray200),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

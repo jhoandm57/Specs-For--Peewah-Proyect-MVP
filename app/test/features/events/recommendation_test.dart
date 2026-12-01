@@ -97,12 +97,16 @@ void main() {
   testWidgets('Paso 2: decidir los tres bloques y ver las decisiones', (
     tester,
   ) async {
+    // El evento confirmado sube por onEventCreated, como en la app.
+    Event? delivered;
     await tester.pumpWidget(
       MaterialApp(
         home: RecommendationScreen(
           user: mockAdminUser,
           draft: _draft(EventCategory.taller, EventModality.presencial),
+          history: mockEvents,
           searchDelay: Duration.zero,
+          onEventCreated: (event) => delivered = event,
         ),
       ),
     );
@@ -145,10 +149,32 @@ void main() {
     expect(find.text('Confirmar evento'), findsWidgets);
     await _tapKey(tester, 'confirm_event_button');
 
-    expect(find.text('Detalle del evento'), findsOneWidget);
-    expect(find.text('Rechazado'), findsWidgets);
-    expect(find.text('Editado'), findsWidgets);
-    expect(find.text('Aceptado'), findsWidgets);
-    expect(find.text('Teléfono (opcional)'), findsOneWidget);
+    // CA-6: el evento entregado guarda las tres decisiones.
+    expect(delivered, isNotNull);
+    final decisions = {
+      for (final block in delivered!.recommendation.blocks)
+        block.type: block.decision,
+    };
+    expect(
+      decisions[RecommendationBlockType.cronograma],
+      RecommendationDecision.rechazado,
+    );
+    expect(
+      decisions[RecommendationBlockType.formulario],
+      RecommendationDecision.editado,
+    );
+    expect(
+      decisions[RecommendationBlockType.tareas],
+      RecommendationDecision.aceptado,
+    );
+
+    // La configuración operativa refleja la edición: el campo nuevo aparece
+    // en el formulario, como opcional, y el cronograma rechazado queda vacío.
+    final telefono = delivered!.registrationFields.where(
+      (field) => field.name == 'Teléfono',
+    );
+    expect(telefono, hasLength(1));
+    expect(telefono.first.required, isFalse);
+    expect(delivered!.schedule, isEmpty);
   });
 }

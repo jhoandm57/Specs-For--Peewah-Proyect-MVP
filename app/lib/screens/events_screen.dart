@@ -10,8 +10,9 @@ import 'event_detail_screen.dart';
 import 'new_event_screen.dart';
 
 /// Screen anfitriona del listado de eventos (F-02).
-/// Guarda la lista de eventos en su estado interno, gestiona los filtros
-/// y recibe los eventos nuevos con el callback onEventCreated.
+/// Es la única dueña de la lista de eventos: la guarda en su estado, se la
+/// pasa a las demás pantallas por el constructor y recibe los cambios
+/// (crear, editar y eliminar) por las funciones que les entrega.
 class EventsScreen extends StatefulWidget {
   final AuthUser user;
 
@@ -28,7 +29,8 @@ class _EventsScreenState extends State<EventsScreen> {
   @override
   void initState() {
     super.initState();
-    // Guarda la lista de eventos en el estado interno de la Screen
+    // Copia una sola vez los datos simulados de la organización. Desde aquí
+    // la lista solo vive en este estado; ninguna otra pantalla la modifica.
     _events = List<Event>.from(
       mockEvents.where((e) => e.organizationId == widget.user.organizationId),
     );
@@ -49,11 +51,13 @@ class _EventsScreenState extends State<EventsScreen> {
     setState(() {
       _events.removeWhere((e) => e.id == newEvent.id);
       _events.insert(0, newEvent);
-
-      // Sincroniza la persistencia en memoria durante la sesión
-      mockEvents.removeWhere((e) => e.id == newEvent.id);
-      mockEvents.insert(0, newEvent);
     });
+
+    // Cierra el asistente y abre el detalle del evento recién creado desde
+    // esta Screen. Así ese detalle queda conectado con esta lista y, si se
+    // edita o se elimina el evento, la lista se actualiza.
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    _openDetail(newEvent);
   }
 
   void _onEventUpdated(Event updatedEvent) {
@@ -64,20 +68,12 @@ class _EventsScreenState extends State<EventsScreen> {
       } else {
         _events.insert(0, updatedEvent);
       }
-
-      final mockIndex = mockEvents.indexWhere((e) => e.id == updatedEvent.id);
-      if (mockIndex != -1) {
-        mockEvents[mockIndex] = updatedEvent;
-      } else {
-        mockEvents.insert(0, updatedEvent);
-      }
     });
   }
 
   void _onEventDeleted(String eventId) {
     setState(() {
       _events.removeWhere((e) => e.id == eventId);
-      mockEvents.removeWhere((e) => e.id == eventId);
     });
   }
 
@@ -87,6 +83,9 @@ class _EventsScreenState extends State<EventsScreen> {
         builder: (_) => EventDetailScreen(
           event: event,
           user: widget.user,
+          // La lista baja por el constructor, por si se usa el evento como
+          // base. Va como copia de solo lectura: solo esta Screen la cambia.
+          events: List.unmodifiable(_events),
           onEventCreated: _onEventCreated,
           onEventUpdated: _onEventUpdated,
           onEventDeleted: _onEventDeleted,
@@ -100,6 +99,10 @@ class _EventsScreenState extends State<EventsScreen> {
       MaterialPageRoute<void>(
         builder: (_) => NewEventScreen(
           user: widget.user,
+          // La lista baja por el constructor: de ella salen los eventos que
+          // se pueden usar como base y el historial de las sugerencias. Va
+          // como copia de solo lectura: solo esta Screen la cambia.
+          events: List.unmodifiable(_events),
           baseEvent: baseEvent,
           onEventCreated: _onEventCreated,
         ),

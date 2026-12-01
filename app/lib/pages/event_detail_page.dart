@@ -11,6 +11,7 @@ import '../components/status_badge.dart';
 import '../components/suggested_date_card.dart';
 import '../components/primary_button.dart';
 import '../components/secondary_button.dart';
+import '../components/surface_card.dart';
 
 class EventDetailPage extends StatelessWidget {
   final Event event;
@@ -124,14 +125,10 @@ class _SummaryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
+    // Recuadro blanco del encabezado, del componente compartido.
+    return SurfaceCard(
       padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: AppColors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.gray200),
-      ),
+      radius: 16,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

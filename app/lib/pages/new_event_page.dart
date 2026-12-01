@@ -16,6 +16,14 @@ class NewEventPage extends StatelessWidget {
   final EventCategory? category;
   final EventModality? modality;
   final DateTime? date;
+
+  /// Errores de validación que calcula la Screen. Si un campo tiene error,
+  /// se muestra debajo de él en rojo; si es null, no se muestra nada.
+  final String? nameError;
+  final String? categoryError;
+  final String? modalityError;
+  final String? attendeesError;
+  final String? dateError;
   final Event? baseEvent;
   final List<Event> availableEvents;
   final ValueChanged<String> onNameChanged;
@@ -36,6 +44,11 @@ class NewEventPage extends StatelessWidget {
     required this.category,
     required this.modality,
     required this.date,
+    this.nameError,
+    this.categoryError,
+    this.modalityError,
+    this.attendeesError,
+    this.dateError,
     required this.baseEvent,
     required this.availableEvents,
     required this.onNameChanged,
@@ -116,6 +129,7 @@ class NewEventPage extends StatelessWidget {
                         labelText: 'Nombre del evento *',
                         hintText: 'Ej. Congreso de Innovación 2026',
                         prefixIcon: Icons.title_outlined,
+                        errorText: nameError,
                       ),
                       const SizedBox(height: 14),
                       LayoutBuilder(
@@ -128,9 +142,12 @@ class NewEventPage extends StatelessWidget {
                                 ),
                                 initialValue: category,
                                 isExpanded: true,
-                                decoration: const InputDecoration(
+                                decoration: InputDecoration(
                                   labelText: 'Tipo de evento *',
-                                  prefixIcon: Icon(Icons.category_outlined),
+                                  prefixIcon: const Icon(
+                                    Icons.category_outlined,
+                                  ),
+                                  errorText: categoryError,
                                 ),
                                 hint: const Text('Selecciona un tipo'),
                                 items: [
@@ -149,9 +166,10 @@ class NewEventPage extends StatelessWidget {
                                 ),
                                 initialValue: modality,
                                 isExpanded: true,
-                                decoration: const InputDecoration(
+                                decoration: InputDecoration(
                                   labelText: 'Modalidad *',
-                                  prefixIcon: Icon(Icons.public_outlined),
+                                  prefixIcon: const Icon(Icons.public_outlined),
+                                  errorText: modalityError,
                                 ),
                                 hint: const Text('Selecciona una modalidad'),
                                 items: [
@@ -196,9 +214,11 @@ class NewEventPage extends StatelessWidget {
                             labelText: 'Número de asistentes *',
                             hintText: 'Ej. 250',
                             prefixIcon: Icons.people_outline,
+                            errorText: attendeesError,
                           );
                           final dateField = _DateField(
                             date: date,
+                            errorText: dateError,
                             onTap: onDateTap,
                           );
 
@@ -383,9 +403,14 @@ class _BaseEventSection extends StatelessWidget {
 
 class _DateField extends StatelessWidget {
   final DateTime? date;
+  final String? errorText;
   final VoidCallback onTap;
 
-  const _DateField({required this.date, required this.onTap});
+  const _DateField({
+    required this.date,
+    required this.onTap,
+    this.errorText,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -395,9 +420,10 @@ class _DateField extends StatelessWidget {
       borderRadius: BorderRadius.circular(10),
       child: InputDecorator(
         isEmpty: date == null,
-        decoration: const InputDecoration(
+        decoration: InputDecoration(
           labelText: 'Fecha del evento *',
-          prefixIcon: Icon(Icons.calendar_today_outlined),
+          prefixIcon: const Icon(Icons.calendar_today_outlined),
+          errorText: errorText,
         ),
         child: Text(
           date == null ? 'Selecciona una fecha' : formatLongDate(date!),
