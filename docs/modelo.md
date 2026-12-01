@@ -1,6 +1,6 @@
 # Modelo de datos · Recomendador de Eventos para Peewah
 
-Versión 0.1.0 · 2026-11-06 · Basado en requisitos 0.2.0, architectural_spine 0.2.0 y las specs F-01 a F-08.
+Versión 0.1.1 · 2026-12-01 · Basado en requisitos 0.3.0, architectural_spine 0.3.0 y las specs F-01 a F-08.
 
 ## organizaciones
 

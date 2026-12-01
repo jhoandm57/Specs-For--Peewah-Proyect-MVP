@@ -34,12 +34,13 @@ Los organizadores de eventos recurrentes en Peewah reconstruyen desde cero o con
   1. Captura de características generales del nuevo evento (nombre, tipo de evento, tamaño estimado, fecha y modalidad presencial, virtual o híbrida).
   2. Generación y visualización de bloques sugeridos (formulario de inscripción, cronograma de actividades y tareas con responsables), con opción individual de aceptar, editar o rechazar cada bloque.
   3. Visualización de recomendaciones de fechas (día para abrir inscripciones y calendario de recordatorios) y confirmación/guardado del evento configurado.
-- Motor de envío de correos electrónicos para la comunicación y envío de recordatorios a los inscritos/asistentes (opcional: a implementar solo si hay tiempo; lo obligatorio es sugerir las fechas de los recordatorios).
+- Envío de recordatorios por correo bajo demanda: el día programado de un recordatorio, el administrador lo ve pendiente y lo envía a los inscritos con un botón (opcional: a implementar solo si hay tiempo; lo obligatorio es sugerir las fechas de los recordatorios).
 - Consulta posterior de las recomendaciones y fechas sugeridas una vez configurado el evento.
 - Dataset sintético de referencia (3 eventos con múltiples ediciones) del que salen las sugerencias del MVP: se toman de los eventos similares de la organización o, si no hay historial suficiente, de la configuración típica de la categoría.
 
 ### No incluye
 
+- Envío automático de correos sin que el administrador lo pida.
 - Modelos de predicción entrenados con los datos reales de producción de Peewah.
 - Pasarelas de procesamiento de pagos o gestión de devoluciones a asistentes.
 - Edición visual avanzada o personalización gráfica libre de la interfaz de Peewah.
@@ -58,7 +59,7 @@ Los organizadores de eventos recurrentes en Peewah reconstruyen desde cero o con
 
 ## Historial
 
-- 0.2.0 · 2026-12-01 · Se unifica en una sola versión sin IA, según la retroalimentación de la entrega 2: las sugerencias salen del historial de eventos similares o de la configuración típica de la categoría, y ya no de un modelo de IA.
+- 0.2.0 · 2026-12-01 · Se unifica en una sola versión sin IA, según la retroalimentación de la entrega 2: las sugerencias salen del historial de eventos similares o de la configuración típica de la categoría, y ya no de un modelo de IA. Los recordatorios por correo pasan a enviarse bajo demanda: el administrador los envía con un botón el día programado.
 - 0.1.4 · 2026-11-06 · Criterio de O-02 medible (al menos 2 de 3 bloques aceptados o editados en 7 de cada 10 eventos), *No incluye* sin nombres de técnicas y "decisiones rápidas" reemplazado en Usuarios, según el reporte de la crítica.
 - 0.1.3 · 2026-11-06 · Criterio de O-01 ajustado a menos de 15 minutos, restricciones limitadas a plataformas (móvil, escritorio y web), motor de correos marcado como opcional (priorizando fechas de recordatorios), adición de inicio y cierre de sesión de usuarios e inclusión de modalidad híbrida en el flujo guiado.
 - 0.1.2 · 2026-11-06 · Inclusión del motor de envío de correos electrónicos en el alcance del MVP.

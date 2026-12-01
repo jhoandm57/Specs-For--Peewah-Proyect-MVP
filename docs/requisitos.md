@@ -33,7 +33,7 @@ basado_en: prd 0.2.0
 - **RF-11** El sistema debe sugerir la fecha para abrir inscripciones a partir de las curvas históricas de eventos similares o, si no hay historial suficiente, de la curva típica de la categoría. *Debe*
 - **RF-12** El sistema debe sugerir la fecha de envío de cada recordatorio a partir de las curvas históricas de eventos similares o, si no hay historial suficiente, de la programación típica de la categoría. *Debe*
 - **RF-13** El sistema debe permitir que el administrador acepte, edite o rechace las fechas recomendadas de apertura de inscripciones y recordatorios. *Debe*
-- **RF-14** El sistema debe permitir el envío automático de correos electrónicos de recordatorio a los asistentes inscritos en las fechas programadas. *Podría*
+- **RF-14** El sistema debe permitir que el administrador, el día programado de un recordatorio, lo envíe por correo electrónico a los asistentes inscritos. *Podría*
 
 ## No funcionales
 
@@ -50,7 +50,7 @@ basado_en: prd 0.2.0
 
 ## Historial
 
-- 0.3.0 · 2026-12-01 · Basados en el PRD 0.2.0, ya sin IA. Ningún requisito cambia: RF-06 a RF-12 ya piden sugerir a partir de eventos similares o de la configuración típica de la categoría.
+- 0.3.0 · 2026-12-01 · Basados en el PRD 0.2.0, ya sin IA. RF-06 a RF-12 ya piden sugerir a partir de eventos similares o de la configuración típica de la categoría. RF-14 cambia de envío automático a envío bajo demanda: el administrador manda el recordatorio el día programado.
 - 0.2.0 · 2026-11-06 · RNF-06 pasa a RF-15 (es algo que el sistema hace, no una cualidad) y RNF-01 queda con dispositivos y anchos que se pueden probar, según el reporte de la crítica.
 - 0.1.1 · 2026-11-06 · Redacción de RF-06, RF-07, RF-08, RF-11 y RF-12 con "El sistema debe sugerir...", adición de opción de rechazo en RF-13, ajuste de RNF-05 (al menos 3 eventos con al menos 2 ediciones cada uno) y simplificación de RNF-06 registrando decisiones sin curva final.
 - 0.1.0 · 2026-11-06 · Primera versión borrador de requisitos basada en el PRD 0.1.3.

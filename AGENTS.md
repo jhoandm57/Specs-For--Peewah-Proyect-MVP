@@ -6,7 +6,7 @@ Un recomendador para Peewah que, en un flujo guiado de tres pasos, ayuda al admi
 de un evento recurrente a configurarlo: describe el evento, recibe bloques sugeridos
 (formulario, cronograma y tareas) que acepta, edita o rechaza, y recibe las fechas
 sugeridas para abrir inscripciones y enviar recordatorios. Es el MVP del curso Seminario
-de Ingeniería de Software (Icesi), con entrega la semana del 25/11/2026.
+de Ingeniería de Software (Icesi).
 
 ## Contexto
 
@@ -39,7 +39,7 @@ inscripciones y los recordatorios.
 El prototipo Flutter se ejecuta desde app/ y comienza en app/lib/main.dart.
 La interfaz se divide en screens/, pages/, components/ y theme/. Los modelos
 están en models/. Los datos simulados viven en data/ y la lógica de sesión
-en domain/ y state/. Las pruebas viven en app/test/.
+en domain/. Las pruebas viven en app/test/.
 
 Para ejecutar en web, desde app/: flutter run -d chrome.
 Para probar, desde app/: flutter test.

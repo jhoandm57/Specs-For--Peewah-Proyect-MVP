@@ -13,12 +13,13 @@ basado_en: [prd 0.2.0, requisitos 0.3.0]
 
 Aplicación para la recomendación y configuración de eventos recurrentes en Peewah.
 Se ejecuta en plataformas móvil, escritorio y web construida sobre el framework Flutter.
-Utiliza Supabase (Auth y Postgres vía PostgREST) como backend sin servidor propio. Las sugerencias las arma la capa de servicios a partir del historial de eventos guardado en la base de datos.
+Utiliza Supabase (Auth y Postgres vía PostgREST) como backend sin servidor propio, y EmailJS para enviar los recordatorios por correo cuando el administrador lo pide. Las sugerencias las arma la capa de servicios a partir del historial de eventos guardado en la base de datos.
 
 ## Stack
 
 - **Framework y lenguaje:** Flutter 3.x y Dart 3.x.
 - **Cliente backend:** `supabase_flutter`.
+- **Correo:** EmailJS, un servicio de correo gratuito pensado para usarse desde el cliente, sin servidor propio.
 - **Plataformas de ejecución:** Android, escritorio y web, en anchos de 360 a 1920 píxeles (RNF-01).
 
 ## Diagrama
@@ -28,6 +29,7 @@ flowchart LR
   user([Administrador o colaborador]) --> app[App Flutter]
   app --> services[lib/services]
   services --> sdk[supabase_flutter]
+  services --> email[EmailJS · recordatorios]
   sdk --> auth[Auth]
   sdk --> db[(Base de datos · organizaciones, eventos y recomendaciones)]
 ```
@@ -36,15 +38,16 @@ flowchart LR
 
 - **Supabase Auth:** Inicio y cierre de sesión de administradores y colaboradores; asignación de identidad única (`uuid`).
 - **Supabase Postgres (PostgREST):** Persistencia relacional de organizaciones, usuarios, categorías, eventos, campos de formulario, cronogramas, tareas, inscripciones, respuestas, recomendaciones, bloques y recordatorios, cargando inicialmente el dataset sintético como datos semilla. Detalle en `docs/modelo.md`.
+- **EmailJS:** Envío de cada recordatorio a los inscritos cuando el administrador pulsa *Enviar recordatorio* (F-08). El texto del correo vive en una plantilla de EmailJS; la app le pasa el nombre, la fecha y la modalidad del evento y el correo de cada inscrito. Para Android y escritorio hay que permitir en la cuenta de EmailJS las llamadas desde aplicaciones que no son navegador.
 
 ## Invariantes
 
 ### AD-01 · Sin backend propio
-- **Regla:** La aplicación Flutter se comunica directamente con Supabase a través de `supabase_flutter` y de su capa de servicios, sin desplegar un servidor backend intermedio.
+- **Regla:** La aplicación Flutter se comunica directamente con Supabase (a través de `supabase_flutter`) y con EmailJS mediante su capa de servicios, sin desplegar un servidor backend intermedio.
 - **Evita:** Desplegar, configurar y costear infraestructura de servidores adicionales innecesaria para el MVP.
 
 ### AD-02 · Capa de servicios obligatoria
-- **Regla:** Solo las clases de la capa de servicios interactúan con Supabase; las pantallas y widgets únicamente consumen dichos servicios.
+- **Regla:** Solo las clases de la capa de servicios interactúan con Supabase y con EmailJS; las pantallas y widgets únicamente consumen dichos servicios.
 - **Evita:** Consultas duplicadas, lógica de red dispersa en la interfaz y acoplamiento directo de las pantallas con la infraestructura.
 
 ### AD-03 · Identidad referenciada a Auth
@@ -52,7 +55,7 @@ flowchart LR
 - **Evita:** Duplicidad de identidades o desincronización entre credenciales de acceso y perfiles de usuario.
 
 ### AD-04 · Credenciales fuera del código
-- **Regla:** La URL del proyecto y la publishable key de Supabase se leen desde un archivo de configuración local que no se sube al repositorio, nunca fijas en el código fuente. Ningún secreto viaja dentro de la app: la publishable key es pública por diseño.
+- **Regla:** La URL del proyecto y la publishable key de Supabase, y la public key, el id del servicio y el id de la plantilla de EmailJS, se leen desde un archivo de configuración local que no se sube al repositorio, nunca fijas en el código fuente. Ningún secreto viaja dentro de la app: la publishable key de Supabase y la public key de EmailJS son públicas por diseño.
 - **Evita:** Subir credenciales al repositorio y tener que modificar código para cambiar de entorno o llaves.
 
 ### AD-05 · Recomendación completa y trazable
@@ -75,16 +78,20 @@ flowchart LR
 - **Regla:** Toda consulta de los servicios filtra por la organización del usuario con sesión, y el recomendador solo usa eventos de esa organización o configuraciones típicas de la categoría.
 - **Evita:** Que una organización vea o reciba sugerencias con los eventos de otra mientras RLS está diferido.
 
+### AD-10 · El correo sale solo cuando el administrador lo pide
+- **Regla:** Un recordatorio se envía únicamente cuando el administrador pulsa *Enviar recordatorio* el día programado o después; el servicio de correo llama a EmailJS una vez por inscrito y guarda el resultado (enviados y fallidos) en `envios_recordatorio` antes de mostrarlo.
+- **Evita:** Prometer envíos automáticos que una app Flutter no puede hacer sola, porque no se despierta sin que alguien la abra, y reenviar un recordatorio que ya salió.
+
 ## Diferido
 
-- **Envío automático de correos (RF-14):** Despacho automatizado de recordatorios a los inscritos; en el MVP solo se sugieren y almacenan las fechas programadas.
+- **Envío automático de recordatorios:** Que los correos salgan solos el día programado, sin que el administrador lo pida, necesita un servidor que se ejecute sin la app abierta. En el MVP el envío es bajo demanda (AD-10).
 - **Supabase Storage:** No se utiliza almacenamiento de archivos, imágenes o afiches pesados en el MVP.
 - **Supabase Edge Functions, Realtime y RLS:** Funciones serverless, sincronización en tiempo real por WebSockets y políticas avanzadas por fila diferidas para mantener la arquitectura ligera. Mientras tanto, AD-09 aísla las organizaciones desde la capa de servicios.
 - **Modelos estadísticos avanzados:** Algoritmos nativos en backend (k-NN, forecasting de series temporales, descomposición estacional) aplazados para cuando la plataforma disponga de un volumen representativo de datos reales.
-- **Paquetes externos adicionales:** Se difiere la integración de librerías adicionales a `supabase_flutter` hasta acordar su necesidad con el equipo.
+- **Paquetes externos adicionales:** Se difiere la integración de librerías adicionales a `supabase_flutter` y a la de EmailJS hasta acordar su necesidad con el equipo.
 
 ## Historial
 
-- 0.3.0 · 2026-12-01 · Se unifica en una sola versión sin IA, según la retroalimentación de la entrega 2: sale la API de Gemini del resumen, el diagrama, los servicios, AD-01, AD-02, AD-04, AD-07, AD-08, AD-09 y *Diferido*; AD-05 pasa a ser la regla del recomendador, que arma las sugerencias con el historial de la base de datos. El diagrama nombra las piezas reales (`lib/services` y las tablas).
+- 0.3.0 · 2026-12-01 · Se unifica en una sola versión sin IA, según la retroalimentación de la entrega 2: sale la API de Gemini del resumen, el diagrama, los servicios, AD-01, AD-02, AD-04, AD-07, AD-08, AD-09 y *Diferido*; AD-05 pasa a ser la regla del recomendador, que arma las sugerencias con el historial de la base de datos. El diagrama nombra las piezas reales (`lib/services` y las tablas). Los recordatorios por correo pasan a enviarse bajo demanda con EmailJS: se agrega al resumen, al stack, al diagrama, a los servicios, a AD-01, AD-02 y AD-04, nueva AD-10, y el envío automático queda en *Diferido* con su razón.
 - 0.2.0 · 2026-11-06 · AD-04 reconoce que en el MVP la clave de Gemini va en el build, nueva AD-09 (aislamiento por organización), enlace a `docs/modelo.md` y "ágil" fuera del resumen, según el reporte de la crítica.
 - 0.1.0 · 2026-11-06 · Primera versión.
