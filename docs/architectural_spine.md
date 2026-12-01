@@ -1,10 +1,10 @@
 ---
 documento: architectural_spine
 proyecto: Recomendador de Eventos para Peewah
-version: 0.2.0
-fecha: 2026-11-06
+version: 0.3.0
+fecha: 2026-12-01
 estado: borrador
-basado_en: [prd 0.1.4, requisitos 0.2.0]
+basado_en: [prd 0.2.0, requisitos 0.3.0]
 ---
 
 # Architectural spine · Recomendador de Eventos para Peewah
@@ -13,7 +13,7 @@ basado_en: [prd 0.1.4, requisitos 0.2.0]
 
 Aplicación para la recomendación y configuración de eventos recurrentes en Peewah.
 Se ejecuta en plataformas móvil, escritorio y web construida sobre el framework Flutter.
-Utiliza Supabase (Auth y Postgres vía PostgREST) como backend sin servidor propio y la API de Gemini para la generación estructurada de recomendaciones operativas.
+Utiliza Supabase (Auth y Postgres vía PostgREST) como backend sin servidor propio. Las sugerencias las arma la capa de servicios a partir del historial de eventos guardado en la base de datos.
 
 ## Stack
 
@@ -25,28 +25,26 @@ Utiliza Supabase (Auth y Postgres vía PostgREST) como backend sin servidor prop
 
 ```mermaid
 flowchart LR
-  user([Usuario · Admin o Colaborador]) --> app[App Flutter · Móvil, Escritorio y Web]
-  app --> services[Capa de servicios]
+  user([Administrador o colaborador]) --> app[App Flutter]
+  app --> services[lib/services]
   services --> sdk[supabase_flutter]
-  services --> gemini[API de Gemini]
-  sdk --> auth[Supabase Auth]
-  sdk --> db[(Postgres · PostgREST)]
+  sdk --> auth[Auth]
+  sdk --> db[(Base de datos · organizaciones, eventos y recomendaciones)]
 ```
 
 ## Qué cubre cada servicio
 
 - **Supabase Auth:** Inicio y cierre de sesión de administradores y colaboradores; asignación de identidad única (`uuid`).
 - **Supabase Postgres (PostgREST):** Persistencia relacional de organizaciones, usuarios, categorías, eventos, campos de formulario, cronogramas, tareas, inscripciones, respuestas, recomendaciones, bloques y recordatorios, cargando inicialmente el dataset sintético como datos semilla. Detalle en `docs/modelo.md`.
-- **API de Gemini:** Inferencia operativa a partir de los datos del nuevo evento y del historial de ediciones previas, retornando bloques de formulario, cronograma, tareas y tiempos en formato JSON estructurado.
 
 ## Invariantes
 
 ### AD-01 · Sin backend propio
-- **Regla:** La aplicación Flutter se comunica directamente con Supabase (a través de `supabase_flutter`) y con la API de Gemini mediante su capa de servicios, sin desplegar un servidor backend intermedio.
+- **Regla:** La aplicación Flutter se comunica directamente con Supabase a través de `supabase_flutter` y de su capa de servicios, sin desplegar un servidor backend intermedio.
 - **Evita:** Desplegar, configurar y costear infraestructura de servidores adicionales innecesaria para el MVP.
 
 ### AD-02 · Capa de servicios obligatoria
-- **Regla:** Solo las clases de la capa de servicios interactúan con Supabase y con la API externa; las pantallas y widgets únicamente consumen dichos servicios.
+- **Regla:** Solo las clases de la capa de servicios interactúan con Supabase; las pantallas y widgets únicamente consumen dichos servicios.
 - **Evita:** Consultas duplicadas, lógica de red dispersa en la interfaz y acoplamiento directo de las pantallas con la infraestructura.
 
 ### AD-03 · Identidad referenciada a Auth
@@ -54,27 +52,27 @@ flowchart LR
 - **Evita:** Duplicidad de identidades o desincronización entre credenciales de acceso y perfiles de usuario.
 
 ### AD-04 · Credenciales fuera del código
-- **Regla:** La URL del proyecto, la publishable key de Supabase y la clave de la API de Gemini se leen desde un archivo de configuración local que no se sube al repositorio, nunca fijas en el código fuente. En el MVP la clave de Gemini queda dentro del build de la app: se acepta ese riesgo solo para la demostración (ver *Diferido*).
+- **Regla:** La URL del proyecto y la publishable key de Supabase se leen desde un archivo de configuración local que no se sube al repositorio, nunca fijas en el código fuente. Ningún secreto viaja dentro de la app: la publishable key es pública por diseño.
 - **Evita:** Subir credenciales al repositorio y tener que modificar código para cambiar de entorno o llaves.
 
-### AD-05 · Contrato estricto en JSON para recomendaciones
-- **Regla:** Toda interacción con la API de Gemini debe solicitar y validar respuestas estrictamente en formato JSON que contengan los bloques `form`, `schedule`, `tasks` y `timing`.
-- **Evita:** Respuestas en texto libre no estructurado que bloqueen el procesamiento o fallen al renderizar en la interfaz.
+### AD-05 · Recomendación completa y trazable
+- **Regla:** El recomendador (`RecomendadorService`) arma siempre los tres bloques (formulario, cronograma y tareas) y las fechas sugeridas a partir de los eventos similares de la organización; si no hay, usa la configuración típica de la categoría. Cada bloque guarda de qué eventos salió.
+- **Evita:** Recomendaciones incompletas o de origen desconocido que el administrador no puede evaluar.
 
 ### AD-06 · Sin almacenamiento binario en base de datos
 - **Regla:** La base de datos relacional almacena únicamente datos estructurados y texto; no se persisten archivos binarios ni imágenes en Postgres.
 - **Evita:** La saturación de espacio y la degradación del rendimiento de Postgres.
 
 ### AD-07 · La recomendación se guarda antes de mostrarse
-- **Regla:** Cada bloque que devuelve Gemini se guarda como bloque de recomendación con decisión pendiente, y la decisión del administrador lo actualiza.
+- **Regla:** Cada bloque que arma el recomendador se guarda como bloque de recomendación con decisión pendiente, y la decisión del administrador lo actualiza.
 - **Evita:** Perder recomendaciones y no poder medir aceptación (RF-15).
 
 ### AD-08 · El historial sale de la base de datos
-- **Regla:** El contexto que se envía a Gemini se arma con los eventos guardados en las tablas, nunca con datos escritos en el código.
+- **Regla:** Las sugerencias se arman con los eventos guardados en las tablas, nunca con datos escritos en el código.
 - **Evita:** Amarrar el dataset sintético al código y no poder cambiarlo por datos reales.
 
 ### AD-09 · Cada organización solo ve lo suyo
-- **Regla:** Toda consulta de los servicios filtra por la organización del usuario con sesión, y el historial que se envía a Gemini solo incluye eventos de esa organización o configuraciones típicas de la categoría.
+- **Regla:** Toda consulta de los servicios filtra por la organización del usuario con sesión, y el recomendador solo usa eventos de esa organización o configuraciones típicas de la categoría.
 - **Evita:** Que una organización vea o reciba sugerencias con los eventos de otra mientras RLS está diferido.
 
 ## Diferido
@@ -82,11 +80,11 @@ flowchart LR
 - **Envío automático de correos (RF-14):** Despacho automatizado de recordatorios a los inscritos; en el MVP solo se sugieren y almacenan las fechas programadas.
 - **Supabase Storage:** No se utiliza almacenamiento de archivos, imágenes o afiches pesados en el MVP.
 - **Supabase Edge Functions, Realtime y RLS:** Funciones serverless, sincronización en tiempo real por WebSockets y políticas avanzadas por fila diferidas para mantener la arquitectura ligera. Mientras tanto, AD-09 aísla las organizaciones desde la capa de servicios.
-- **Custodia de la llave de Gemini en backend:** En el MVP la API key de Gemini viaja dentro de la app; mover esta invocación y la custodia de la clave a una Edge Function cuando se use en producción.
 - **Modelos estadísticos avanzados:** Algoritmos nativos en backend (k-NN, forecasting de series temporales, descomposición estacional) aplazados para cuando la plataforma disponga de un volumen representativo de datos reales.
 - **Paquetes externos adicionales:** Se difiere la integración de librerías adicionales a `supabase_flutter` hasta acordar su necesidad con el equipo.
 
 ## Historial
 
+- 0.3.0 · 2026-12-01 · Se unifica en una sola versión sin IA, según la retroalimentación de la entrega 2: sale la API de Gemini del resumen, el diagrama, los servicios, AD-01, AD-02, AD-04, AD-07, AD-08, AD-09 y *Diferido*; AD-05 pasa a ser la regla del recomendador, que arma las sugerencias con el historial de la base de datos. El diagrama nombra las piezas reales (`lib/services` y las tablas).
 - 0.2.0 · 2026-11-06 · AD-04 reconoce que en el MVP la clave de Gemini va en el build, nueva AD-09 (aislamiento por organización), enlace a `docs/modelo.md` y "ágil" fuera del resumen, según el reporte de la crítica.
 - 0.1.0 · 2026-11-06 · Primera versión.

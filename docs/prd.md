@@ -1,8 +1,8 @@
 ---
 documento: prd
 proyecto: Recomendador de Eventos para Peewah
-version: 0.1.4
-fecha: 2026-11-06
+version: 0.2.0
+fecha: 2026-12-01
 estado: borrador
 autores: [Jhoan Esteban Delgado Mejia, Daniel Felipe Bautista Sánchez, Juan Felipe Castro Reyes, Sebastián Mejía Trujillo, Juan David Meza Castro]
 ---
@@ -36,7 +36,7 @@ Los organizadores de eventos recurrentes en Peewah reconstruyen desde cero o con
   3. Visualización de recomendaciones de fechas (día para abrir inscripciones y calendario de recordatorios) y confirmación/guardado del evento configurado.
 - Motor de envío de correos electrónicos para la comunicación y envío de recordatorios a los inscritos/asistentes (opcional: a implementar solo si hay tiempo; lo obligatorio es sugerir las fechas de los recordatorios).
 - Consulta posterior de las recomendaciones y fechas sugeridas una vez configurado el evento.
-- Dataset sintético de referencia (3 eventos con múltiples ediciones) integrado con un modelo de IA para generar las sugerencias del MVP.
+- Dataset sintético de referencia (3 eventos con múltiples ediciones) del que salen las sugerencias del MVP: se toman de los eventos similares de la organización o, si no hay historial suficiente, de la configuración típica de la categoría.
 
 ### No incluye
 
@@ -58,6 +58,7 @@ Los organizadores de eventos recurrentes en Peewah reconstruyen desde cero o con
 
 ## Historial
 
+- 0.2.0 · 2026-12-01 · Se unifica en una sola versión sin IA, según la retroalimentación de la entrega 2: las sugerencias salen del historial de eventos similares o de la configuración típica de la categoría, y ya no de un modelo de IA.
 - 0.1.4 · 2026-11-06 · Criterio de O-02 medible (al menos 2 de 3 bloques aceptados o editados en 7 de cada 10 eventos), *No incluye* sin nombres de técnicas y "decisiones rápidas" reemplazado en Usuarios, según el reporte de la crítica.
 - 0.1.3 · 2026-11-06 · Criterio de O-01 ajustado a menos de 15 minutos, restricciones limitadas a plataformas (móvil, escritorio y web), motor de correos marcado como opcional (priorizando fechas de recordatorios), adición de inicio y cierre de sesión de usuarios e inclusión de modalidad híbrida en el flujo guiado.
 - 0.1.2 · 2026-11-06 · Inclusión del motor de envío de correos electrónicos en el alcance del MVP.
