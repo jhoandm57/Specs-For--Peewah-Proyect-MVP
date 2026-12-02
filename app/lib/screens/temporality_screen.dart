@@ -1,37 +1,40 @@
 import 'package:flutter/material.dart';
 
-import '../components/primary_button.dart';
-import '../components/secondary_button.dart';
-import '../components/app_text_field.dart';
-import '../models/auth_user.dart';
-import '../data/mock_recommendations.dart';
-import '../models/event.dart';
-import '../pages/temporality_page.dart';
-import 'confirm_event_screen.dart';
+import 'package:app/components/app_text_field.dart';
+import 'package:app/components/confirm_dialog.dart';
+import 'package:app/components/primary_button.dart';
+import 'package:app/components/secondary_button.dart';
+import 'package:app/models/auth_user.dart';
+import 'package:app/models/event.dart';
+import 'package:app/pages/temporality_page.dart';
+import 'package:app/screens/confirm_event_screen.dart';
+import 'package:app/services/events_service.dart';
+import 'package:app/services/suggested_dates_service.dart';
 
 /// Screen anfitriona del paso 3 del flujo guiado (F-05).
-/// Mantiene el estado de las fechas sugeridas, valida aperturas y recordatorios,
-/// y orquesta la navegación hacia el resumen (F-06).
+/// Carga las fechas sugeridas desde Supabase, guarda la decisión de cada una,
+/// valida aperturas y recordatorios, y abre el resumen (F-06).
 class TemporalityScreen extends StatefulWidget {
   final AuthUser user;
+
+  /// Evento con los bloques ya decididos en el paso 2.
   final Event draft;
   final Event? baseEvent;
 
-  /// Eventos anteriores de la organización, que llegan por el constructor
-  /// desde EventsScreen. De aquí salen las fechas de los eventos similares.
-  final List<Event> history;
-  final Duration delay;
-  final DateTime? simulatedNow;
+  /// Servicio que arma y guarda las fechas. Si no llega, se usa el real.
+  final SuggestedDatesService? service;
+
+  /// Servicio de eventos que se pasa a la confirmación (F-06).
+  final EventsService? eventsService;
   final ValueChanged<Event>? onEventCreated;
 
   const TemporalityScreen({
     super.key,
     required this.user,
     required this.draft,
-    required this.history,
     this.baseEvent,
-    this.delay = const Duration(milliseconds: 500),
-    this.simulatedNow,
+    this.service,
+    this.eventsService,
     this.onEventCreated,
   });
 
@@ -40,11 +43,21 @@ class TemporalityScreen extends StatefulWidget {
 }
 
 class _TemporalityScreenState extends State<TemporalityScreen> {
+  late final SuggestedDatesService _service =
+      widget.service ?? SuggestedDatesService();
+  late final EventsService _eventsService =
+      widget.eventsService ?? EventsService();
   var _loading = true;
   var _usesTypicalCurve = false;
   var _openingAdjustedToToday = false;
+  var _noSuggestions = false;
+  // Decisiones que todavía se están guardando; mientras haya alguna no se
+  // decide otra fecha ni se avanza.
+  var _pendingSaves = 0;
   SuggestedDate? _openingDate;
   var _reminders = <SuggestedDate>[];
+  String? _loadError;
+  String? _saveError;
   String? _openingError;
   String? _reminderError;
 
@@ -54,133 +67,243 @@ class _TemporalityScreenState extends State<TemporalityScreen> {
     _loadDates();
   }
 
+  /// Días que faltan desde hoy hasta el evento.
+  int get _daysToEvent {
+    final today = DateUtils.dateOnly(DateTime.now());
+    return DateUtils.dateOnly(widget.draft.date).difference(today).inDays;
+  }
+
   Future<void> _loadDates() async {
-    await Future<void>.delayed(widget.delay);
-    if (!mounted) return;
+    setState(() {
+      _loading = true;
+      _loadError = null;
+    });
+    try {
+      final suggestions = await _service.suggest(widget.draft, widget.user);
+      if (!mounted) return;
 
-    final suggestions = suggestDates(
-      draft: widget.draft,
-      history: widget.history,
-      baseEvent: widget.baseEvent,
-      now: widget.simulatedNow,
-    );
-
-    SuggestedDate? opening;
-    final reminders = <SuggestedDate>[];
-
-    for (final date in suggestions.dates) {
-      if (date.type == SuggestedDateType.apertura) {
-        opening = date;
-      } else {
-        reminders.add(date);
+      SuggestedDate? opening;
+      final reminders = <SuggestedDate>[];
+      for (final date in suggestions.dates) {
+        if (date.type == SuggestedDateType.apertura) {
+          opening = date;
+        } else {
+          reminders.add(date);
+        }
       }
-    }
 
-    setState(() {
-      _openingDate = opening;
-      _reminders = reminders;
-      _usesTypicalCurve = suggestions.usesTypicalCurve;
-      _openingAdjustedToToday = suggestions.openingAdjustedToToday;
-      _loading = false;
-    });
-  }
-
-  void _acceptOpening() {
-    if (_openingDate == null) return;
-    setState(() {
-      _openingDate = _openingDate!.accept();
-      _openingError = null;
-    });
-  }
-
-  Future<void> _editOpening() async {
-    if (_openingDate == null) return;
-    final initialDays = _openingDate!.daysBeforeFinal ?? _openingDate!.daysBeforeSuggested;
-    final newDays = await _showEditDaysDialog(
-      title: 'Editar apertura de inscripciones',
-      initialDays: initialDays,
-    );
-    if (newDays == null || !mounted) return;
-
-    if (newDays <= 0) {
-      setState(() => _openingError = 'La apertura debe ser antes del evento');
-      return;
-    }
-
-    setState(() {
-      _openingDate = _openingDate!.edit(newDays);
-      _openingError = null;
-    });
-  }
-
-  Future<void> _rejectOpening() async {
-    if (_openingDate == null) return;
-    setState(() {
-      _openingDate = _openingDate!.reject();
-    });
-
-    final newDays = await _showEditDaysDialog(
-      title: 'Definir apertura de inscripciones',
-      initialDays: 15,
-      instruction: 'Escribe a mano cuántos días antes del evento abrir las inscripciones:',
-    );
-    if (newDays != null && mounted) {
       setState(() {
-        _openingDate = _openingDate!.edit(newDays);
-        _openingError = null;
+        _openingDate = opening;
+        _reminders = reminders;
+        _usesTypicalCurve = suggestions.usesTypicalCurve;
+        _openingAdjustedToToday = suggestions.openingAdjustedToToday;
+        _noSuggestions = suggestions.noSuggestions;
+        _loading = false;
+      });
+    } on SuggestedDatesServiceException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _loadError = switch (e.error) {
+          SuggestedDatesError.noAccess =>
+            'Solo un administrador puede configurar eventos.',
+          SuggestedDatesError.notFound =>
+            'No se encontró el evento. Vuelve al paso 1',
+          _ => 'No se pudieron calcular las fechas',
+        };
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _loadError = 'No se pudieron calcular las fechas';
       });
     }
   }
 
-  void _acceptReminder(int index) {
-    setState(() {
-      _reminders = [
-        for (var i = 0; i < _reminders.length; i++)
-          i == index ? _reminders[i].accept() : _reminders[i],
-      ];
-      _reminderError = null;
-    });
+  /// Reemplaza una fecha (la apertura o un recordatorio) en pantalla.
+  void _replace(SuggestedDate from, SuggestedDate to) {
+    if (identical(from, _openingDate)) {
+      _openingDate = to;
+      return;
+    }
+    _reminders = [
+      for (final reminder in _reminders) identical(reminder, from) ? to : reminder,
+    ];
   }
 
-  Future<void> _editReminder(int index) async {
-    final reminder = _reminders[index];
-    final initialDays = reminder.daysBeforeFinal ?? reminder.daysBeforeSuggested;
-    final newDays = await _showEditDaysDialog(
-      title: 'Editar recordatorio ${index + 1}',
-      initialDays: initialDays,
-    );
-    if (newDays == null || !mounted) return;
+  /// Aplica la decisión en pantalla y la guarda en Supabase. Si no se puede
+  /// guardar, solo esa fecha vuelve a como estaba y se avisa.
+  Future<void> _updateDate(SuggestedDate before, SuggestedDate changed) async {
+    if (_pendingSaves > 0) return;
+    setState(() {
+      _replace(before, changed);
+      _saveError = null;
+      _pendingSaves++;
+    });
+    try {
+      await _service.saveDecision(changed, widget.user);
+      if (!mounted) return;
+      setState(() => _pendingSaves--);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _pendingSaves--;
+        _replace(changed, before);
+        _saveError = 'No se pudo guardar la decisión. Inténtalo de nuevo';
+      });
+    }
+  }
 
-    if (newDays <= 0) {
-      setState(() => _reminderError = 'El recordatorio debe ser antes del evento');
+  /// Revisa los días de una apertura escrita a mano. Devuelve el error o
+  /// nulo si sirve.
+  String? _openingProblem(int days) {
+    // Si el evento es hoy, la única apertura posible es abrir hoy mismo.
+    if (_daysToEvent <= 0 && days == 0) return null;
+    if (days <= 0) return 'La apertura debe ser antes del evento';
+    if (days > _daysToEvent) return 'La apertura no puede ser antes de hoy';
+    return null;
+  }
+
+  /// Convierte lo que se escribió en el diálogo en días. Devuelve nulo si no
+  /// es un número.
+  int? _parseDays(String text) => int.tryParse(text.trim());
+
+  static const _notANumber = 'Escribe un número de días';
+
+  /// Revisa los días de un recordatorio: debe caer entre la apertura y el
+  /// evento.
+  String? _reminderProblem(int days) {
+    if (days <= 0) return 'El recordatorio debe ser antes del evento';
+    final openingDays = _openingDate?.currentDaysBefore;
+    if (openingDays != null && days >= openingDays) {
+      return 'El recordatorio debe ser después de la apertura';
+    }
+    return null;
+  }
+
+  void _acceptOpening() {
+    final opening = _openingDate;
+    if (opening == null || _pendingSaves > 0) return;
+    final problem = _openingProblem(opening.daysBeforeSuggested);
+    if (problem != null) {
+      setState(() => _openingError = problem);
+      return;
+    }
+    setState(() => _openingError = null);
+    _updateDate(opening, opening.accept());
+  }
+
+  Future<void> _editOpening() async {
+    final opening = _openingDate;
+    if (opening == null || _pendingSaves > 0) return;
+    final text = await _showEditDaysDialog(
+      title: 'Editar apertura de inscripciones',
+      initialDays: opening.daysBeforeFinal ?? opening.daysBeforeSuggested,
+    );
+    if (text == null || !mounted) return;
+    final newDays = _parseDays(text);
+    if (newDays == null) {
+      setState(() => _openingError = _notANumber);
       return;
     }
 
-    setState(() {
-      _reminders = [
-        for (var i = 0; i < _reminders.length; i++)
-          i == index ? _reminders[i].edit(newDays) : _reminders[i],
-      ];
-      _reminderError = null;
-    });
+    final problem = _openingProblem(newDays);
+    if (problem != null) {
+      setState(() => _openingError = problem);
+      return;
+    }
+    setState(() => _openingError = null);
+    await _updateDate(opening, opening.edit(newDays));
+  }
+
+  /// Rechazar la apertura pide escribir a mano cuántos días antes abrir. Si
+  /// la persona escribe un número válido, se guarda como editada; si no, se
+  /// guarda como rechazada y no se puede avanzar (CA-7).
+  Future<void> _rejectOpening() async {
+    final opening = _openingDate;
+    if (opening == null || _pendingSaves > 0) return;
+    final text = await _showEditDaysDialog(
+      title: 'Definir apertura de inscripciones',
+      initialDays: opening.daysBeforeSuggested > 0
+          ? opening.daysBeforeSuggested
+          : 15,
+      instruction:
+          'Escribe a mano cuántos días antes del evento abrir las inscripciones:',
+    );
+    if (!mounted) return;
+
+    // Cancelar deja la apertura rechazada; un texto que no es número o un
+    // valor que no cumple también, con su aviso.
+    final newDays = text == null ? null : _parseDays(text);
+    final problem = text == null
+        ? null
+        : newDays == null
+        ? _notANumber
+        : _openingProblem(newDays);
+    if (newDays != null && problem == null) {
+      setState(() => _openingError = null);
+      await _updateDate(opening, opening.edit(newDays));
+      return;
+    }
+    setState(() => _openingError = problem);
+    await _updateDate(opening, opening.reject());
+  }
+
+  void _acceptReminder(int index) {
+    if (_pendingSaves > 0) return;
+    final reminder = _reminders[index];
+    final problem = _reminderProblem(reminder.daysBeforeSuggested);
+    if (problem != null) {
+      setState(() => _reminderError = problem);
+      return;
+    }
+    setState(() => _reminderError = null);
+    _updateDate(reminder, reminder.accept());
+  }
+
+  Future<void> _editReminder(int index) async {
+    if (_pendingSaves > 0) return;
+    final reminder = _reminders[index];
+    final text = await _showEditDaysDialog(
+      title: 'Editar recordatorio ${index + 1}',
+      initialDays: reminder.daysBeforeFinal ?? reminder.daysBeforeSuggested,
+    );
+    if (text == null || !mounted) return;
+    final newDays = _parseDays(text);
+    if (newDays == null) {
+      setState(() => _reminderError = _notANumber);
+      return;
+    }
+
+    // Un valor que no cumple no se guarda (CA-3).
+    final problem = _reminderProblem(newDays);
+    if (problem != null) {
+      setState(() => _reminderError = problem);
+      return;
+    }
+    setState(() => _reminderError = null);
+    await _updateDate(reminder, reminder.edit(newDays));
   }
 
   void _rejectReminder(int index) {
-    setState(() {
-      _reminders = [
-        for (var i = 0; i < _reminders.length; i++)
-          i == index ? _reminders[i].reject() : _reminders[i],
-      ];
-    });
+    if (_pendingSaves > 0) return;
+    final reminder = _reminders[index];
+    setState(() => _reminderError = null);
+    _updateDate(reminder, reminder.reject());
   }
 
-  Future<int?> _showEditDaysDialog({
+  /// Pide los días antes del evento. Devuelve el texto escrito, o nulo si
+  /// la persona canceló.
+  Future<String?> _showEditDaysDialog({
     required String title,
     required int initialDays,
     String? instruction,
   }) async {
     final controller = TextEditingController(text: initialDays.toString());
-    return showDialog<int>(
+    // El controlador no se libera aquí: el diálogo todavía lo usa mientras
+    // se cierra con su animación.
+    return showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
         title: Text(title),
@@ -189,10 +312,7 @@ class _TemporalityScreenState extends State<TemporalityScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             if (instruction != null) ...[
-              Text(
-                instruction,
-                style: const TextStyle(fontSize: 12.5),
-              ),
+              Text(instruction, style: const TextStyle(fontSize: 12.5)),
               const SizedBox(height: 12),
             ],
             AppTextField(
@@ -212,46 +332,80 @@ class _TemporalityScreenState extends State<TemporalityScreen> {
           PrimaryButton(
             buttonKey: const Key('save_days_dialog_button'),
             label: 'Guardar',
-            onPressed: () {
-              final parsed = int.tryParse(controller.text.trim());
-              Navigator.of(context).pop(parsed);
-            },
+            onPressed: () => Navigator.of(context).pop(controller.text),
           ),
         ],
       ),
     );
   }
 
-  void _next() {
-    if (_openingDate == null) return;
+  /// Salir del asistente desde el paso 3 (F-06 A2, CA-4): pregunta y, si la
+  /// persona confirma, borra el evento que quedó en configuración.
+  Future<void> _promptExitWithoutSaving() async {
+    final exit = await ConfirmDialog.show(
+      context: context,
+      title: '¿Salir sin guardar?',
+      message: 'Se perderá lo que no confirmaste',
+      confirmLabel: 'Salir sin guardar',
+      cancelLabel: 'Continuar editando',
+      isDestructive: true,
+      confirmKey: const Key('confirm_exit_without_saving'),
+      cancelKey: const Key('continue_editing_button'),
+    );
+    if (exit != true || !mounted) return;
+    // Si el borrado falla, igual se sale: un evento en `configuring` no
+    // aparece en la lista ni sirve de evento similar.
+    try {
+      await _eventsService.discardEvent(widget.user, widget.draft.id);
+    } catch (_) {
+      // Se sale de todas formas.
+    }
+    if (!mounted) return;
+    Navigator.of(context).popUntil((route) => route.isFirst);
+  }
 
-    if (_openingDate!.decision == RecommendationDecision.rechazado &&
-        _openingDate!.daysBeforeFinal == null) {
-      setState(() {
-        _openingError = 'Escribe cuándo abrir las inscripciones';
-      });
+  void _next() {
+    if (_pendingSaves > 0) {
+      setState(() => _saveError = 'Espera a que se guarde la decisión');
+      return;
+    }
+    final opening = _openingDate;
+    if (opening == null) return;
+
+    // No se avanza sin una apertura válida (CA-7).
+    final openingDays = opening.currentDaysBefore;
+    if (openingDays == null || _openingProblem(openingDays) != null) {
+      setState(() => _openingError = 'Escribe cuándo abrir las inscripciones');
+      return;
+    }
+
+    // Como en el paso 2, no se avanza mientras quede una fecha sin decidir
+    // (F-06: solo se confirma con los tres pasos completos).
+    final undecided = [opening, ..._reminders].any(
+      (date) => date.decision == RecommendationDecision.pendiente,
+    );
+    if (undecided) {
+      setState(
+        () => _saveError =
+            'Decide qué haces con la apertura y cada recordatorio',
+      );
       return;
     }
 
     for (final reminder in _reminders) {
-      if (reminder.decision != RecommendationDecision.rechazado) {
-        final days = reminder.daysBeforeFinal ?? reminder.daysBeforeSuggested;
-        if (days <= 0) {
-          setState(() {
-            _reminderError = 'El recordatorio debe ser antes del evento';
-          });
-          return;
-        }
+      final days = reminder.currentDaysBefore;
+      if (days == null) continue;
+      final problem = _reminderProblem(days);
+      if (problem != null) {
+        setState(() => _reminderError = problem);
+        return;
       }
     }
 
-    final dates = <SuggestedDate>[
-      _openingDate!,
-      ..._reminders,
-    ];
-
     final eventWithDates = widget.draft.copyWith(
-      recommendation: widget.draft.recommendation.copyWith(dates: dates),
+      recommendation: widget.draft.recommendation.copyWith(
+        dates: [opening, ..._reminders],
+      ),
     );
 
     Navigator.of(context).push(
@@ -260,6 +414,7 @@ class _TemporalityScreenState extends State<TemporalityScreen> {
           user: widget.user,
           draft: eventWithDates,
           baseEvent: widget.baseEvent,
+          service: widget.eventsService,
           onEventCreated: widget.onEventCreated,
         ),
       ),
@@ -284,18 +439,29 @@ class _TemporalityScreenState extends State<TemporalityScreen> {
             ),
           ],
         ),
+        actions: [
+          TextButton(
+            key: const Key('temporality_exit_button'),
+            onPressed: _pendingSaves > 0 ? null : _promptExitWithoutSaving,
+            child: const Text('Salir sin guardar'),
+          ),
+        ],
       ),
       body: TemporalityPage(
         eventName: widget.draft.name,
         categoryLabel: widget.draft.category.label,
         eventDate: widget.draft.date,
         loading: _loading,
+        errorMessage: _loadError,
+        saveError: _saveError,
+        noSuggestions: _noSuggestions,
         usesTypicalCurve: _usesTypicalCurve,
         openingAdjustedToToday: _openingAdjustedToToday,
         openingDate: _openingDate,
         reminders: _reminders,
         openingError: _openingError,
         reminderError: _reminderError,
+        onRetry: _loadDates,
         onAcceptOpening: _acceptOpening,
         onEditOpening: _editOpening,
         onRejectOpening: _rejectOpening,

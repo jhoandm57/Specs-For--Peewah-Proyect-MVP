@@ -47,6 +47,33 @@ begin
 end
 $$;
 
+-- 2b. Curva típica de fechas de cada categoría (F-05): apertura 30 días antes
+-- y recordatorios 14, 7 y 1 día antes. Se guarda como la recomendación del
+-- evento típico, así las fechas salen de la base y no del código (AD-08).
+do $$
+declare
+  t record;
+  r uuid;
+begin
+  for t in select id from events where is_typical loop
+    if exists (select 1 from recommendations where event_id = t.id) then
+      continue;
+    end if;
+
+    insert into recommendations (event_id) values (t.id) returning id into r;
+
+    insert into suggested_dates (
+      recommendation_id, type, suggested_days_before, decision, final_days_before
+    )
+    values
+      (r, 'opening', 30, 'accepted', 30),
+      (r, 'reminder', 14, 'accepted', 14),
+      (r, 'reminder', 7, 'accepted', 7),
+      (r, 'reminder', 1, 'accepted', 1);
+  end loop;
+end
+$$;
+
 -- 3. Historial de ejemplo para la primera organización (RNF-05): tres eventos
 -- con dos ediciones cada uno. Cada edición 2025 sale de la de 2024, con el
 -- formulario editado, y cada edición 2024 sale del evento típico.

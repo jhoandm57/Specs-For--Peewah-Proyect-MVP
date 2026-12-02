@@ -1,9 +1,9 @@
 ---
 id: F-08
 titulo: Enviar recordatorios por correo
-version: 0.3.0
+version: 0.3.1
 fecha: 2026-12-01
-estado: borrador
+estado: implementada
 autores: [Juan Felipe Castro Reyes]
 requisitos: [RF-14]
 depende_de: [F-05, F-06]
@@ -43,6 +43,7 @@ El día programado de un recordatorio, el administrador lo envía por correo a l
 - **Cargando:** mientras se envía, el botón dice "Enviando…" y no se puede pulsar otra vez.
 - **Vacío:** el recordatorio dice "Sin destinatarios" (A1).
 - **Error:** si no se pudo enviar ningún correo, el sistema muestra "No se pudo enviar el recordatorio. Intenta de nuevo." y el recordatorio sigue pendiente. Si se envió al menos un correo y falló al menos otro, el recordatorio queda "Enviado" con el número de enviados y de fallidos, para no reenviar a quienes ya lo recibieron.
+- **Interrumpido:** si el envío empezó y no terminó (por ejemplo, se cerró la app a mitad), el recordatorio dice "Envío interrumpido" y no tiene botón, para no reenviar a quienes ya lo recibieron.
 
 ## Datos
 
@@ -67,10 +68,11 @@ El día programado de un recordatorio, el administrador lo envía por correo a l
 
 ## Preguntas abiertas
 
-- ¿El texto del correo es fijo o cambia según el tipo de evento?
+- ¿El texto del correo es fijo o cambia según el tipo de evento? Por ahora es una sola plantilla de EmailJS (TS-08).
 
 ## Historial
 
+- 0.3.1 · 2026-12-02 · Implementada con EmailJS y Supabase (TS-08). Se agrega el estado "Interrumpido".
 - 0.3.0 · 2026-12-01 · Tras la crítica: el envío queda solo en F-08 (sin ubicarse dentro de F-07), se quita el reintento en A2 y CA-4 para alinear con AD-10, se reemplazan "varios" y "algunos" y se aclara que ante fallo parcial el recordatorio queda "Enviado" con el número de enviados y de fallidos.
 - 0.2.0 · 2026-12-01 · El envío pasa a ser bajo demanda, según la retroalimentación de la entrega 2: el administrador lo pide con un botón el día programado. Nuevos A3, A4, CA-5, CA-6 y CA-7, depende también de F-07 y cita RF-14 de requisitos 0.3.0.
 - 0.1.0 · 2026-11-06 · Primera versión.

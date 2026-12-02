@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 
-import '../theme/app_colors.dart';
-import '../models/event.dart';
-import '../components/section_card.dart';
-import '../components/step_indicator.dart';
-import '../components/suggested_date_card.dart';
-import '../components/primary_button.dart';
-import '../components/secondary_button.dart';
+import 'package:app/components/primary_button.dart';
+import 'package:app/components/secondary_button.dart';
+import 'package:app/components/section_card.dart';
+import 'package:app/components/step_indicator.dart';
+import 'package:app/components/suggested_date_card.dart';
+import 'package:app/models/event.dart';
+import 'package:app/theme/app_colors.dart';
 
 /// Página presentacional del paso 3 del flujo guiado (F-05).
 /// Solo recibe datos y emite eventos hacia la screen anfitriona.
@@ -15,20 +15,30 @@ class TemporalityPage extends StatelessWidget {
   final String categoryLabel;
   final DateTime eventDate;
   final bool loading;
+
+  /// Error al calcular las fechas; si llega, se muestra con "Reintentar".
+  final String? errorMessage;
+
+  /// Error al guardar una decisión o aviso de que hay una guardándose.
+  final String? saveError;
+
+  /// Verdadero cuando no hubo fechas sugeridas y la apertura se escribe a mano.
+  final bool noSuggestions;
   final bool usesTypicalCurve;
   final bool openingAdjustedToToday;
   final SuggestedDate? openingDate;
   final List<SuggestedDate> reminders;
   final String? openingError;
   final String? reminderError;
-  final VoidCallback onAcceptOpening;
-  final VoidCallback onEditOpening;
-  final VoidCallback onRejectOpening;
-  final ValueChanged<int> onAcceptReminder;
-  final ValueChanged<int> onEditReminder;
-  final ValueChanged<int> onRejectReminder;
-  final VoidCallback onBack;
-  final VoidCallback onNext;
+  final void Function() onAcceptOpening;
+  final void Function() onEditOpening;
+  final void Function() onRejectOpening;
+  final void Function(int index) onAcceptReminder;
+  final void Function(int index) onEditReminder;
+  final void Function(int index) onRejectReminder;
+  final void Function() onBack;
+  final void Function() onNext;
+  final void Function() onRetry;
 
   const TemporalityPage({
     super.key,
@@ -36,6 +46,9 @@ class TemporalityPage extends StatelessWidget {
     required this.categoryLabel,
     required this.eventDate,
     required this.loading,
+    this.errorMessage,
+    this.saveError,
+    this.noSuggestions = false,
     required this.usesTypicalCurve,
     required this.openingAdjustedToToday,
     required this.openingDate,
@@ -50,6 +63,7 @@ class TemporalityPage extends StatelessWidget {
     required this.onRejectReminder,
     required this.onBack,
     required this.onNext,
+    required this.onRetry,
   });
 
   @override
@@ -115,7 +129,7 @@ class TemporalityPage extends StatelessWidget {
                               SizedBox(width: 10),
                               Expanded(
                                 child: Text(
-                                  'Fechas basadas en la curva típica de un $categoryLabel',
+                                  'Fechas basadas en la curva típica de la categoría $categoryLabel',
                                   style: const TextStyle(
                                     color: AppColors.black,
                                     fontSize: 12.5,
@@ -178,7 +192,66 @@ class TemporalityPage extends StatelessWidget {
                             ],
                           ),
                         ),
+                      ] else if (errorMessage != null) ...[
+                        const SizedBox(height: 40),
+                        Center(
+                          child: Column(
+                            children: [
+                              Text(
+                                errorMessage!,
+                                key: const Key('dates_error_text'),
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(
+                                  color: AppColors.error,
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              const SizedBox(height: 14),
+                              SecondaryButton(
+                                buttonKey: const Key('dates_retry_button'),
+                                onPressed: onRetry,
+                                icon: Icons.refresh_rounded,
+                                label: 'Reintentar',
+                              ),
+                            ],
+                          ),
+                        ),
                       ] else ...[
+                        // El aviso se quita cuando la apertura ya tiene días.
+                        if (noSuggestions &&
+                            (openingDate?.currentDaysBefore ?? 0) <= 0) ...[
+                          Container(
+                            key: const Key('no_dates_banner'),
+                            padding: const EdgeInsets.all(12),
+                            decoration: BoxDecoration(
+                              color: AppColors.gray100,
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(color: AppColors.gray200),
+                            ),
+                            child: const Text(
+                              'No hay fechas sugeridas. Escribe cuándo abrir las inscripciones con "Editar".',
+                              style: TextStyle(
+                                color: AppColors.black,
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 16),
+                        ],
+                        if (saveError != null) ...[
+                          Text(
+                            saveError!,
+                            key: const Key('date_save_error_text'),
+                            style: const TextStyle(
+                              color: AppColors.error,
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                        ],
                         SectionCard(
                           title: 'Apertura de inscripciones',
                           subtitle:
@@ -262,7 +335,7 @@ class TemporalityPage extends StatelessWidget {
               ),
               _BottomNav(
                 onBack: onBack,
-                onNext: loading ? null : onNext,
+                onNext: loading || errorMessage != null ? null : onNext,
               ),
             ],
           ),
@@ -273,8 +346,8 @@ class TemporalityPage extends StatelessWidget {
 }
 
 class _BottomNav extends StatelessWidget {
-  final VoidCallback onBack;
-  final VoidCallback? onNext;
+  final void Function() onBack;
+  final void Function()? onNext;
 
   const _BottomNav({
     required this.onBack,

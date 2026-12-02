@@ -2,7 +2,9 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import '../../helpers/fake_events_service.dart';
 import '../../helpers/fake_recommendations_service.dart';
+import '../../helpers/fake_suggested_dates_service.dart';
 import '../../helpers/test_users.dart';
 import 'package:app/data/mock_events.dart';
 import 'package:app/models/event.dart';
@@ -227,6 +229,8 @@ void main() {
           draft: _draft(EventCategory.taller, EventModality.presencial),
           history: mockEvents,
           service: FakeRecommendationsService(),
+          datesService: FakeSuggestedDatesService(),
+          eventsService: FakeEventsService([]),
           onEventCreated: (event) => delivered = event,
         ),
       ),
@@ -265,6 +269,9 @@ void main() {
     expect(find.text('Paso 3 de 3 · Fechas sugeridas'), findsOneWidget);
 
     await _tapKey(tester, 'accept_apertura');
+    for (var i = 0; i < 3; i++) {
+      await _tapKey(tester, 'accept_recordatorio_$i');
+    }
     await _tapKey(tester, 'temporality_next_button');
 
     expect(find.text('Confirmar evento'), findsWidgets);

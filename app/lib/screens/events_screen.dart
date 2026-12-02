@@ -8,6 +8,7 @@ import '../pages/events_page.dart';
 import '../services/auth_service.dart';
 import '../services/events_service.dart';
 import '../services/recommendations_service.dart';
+import '../services/suggested_dates_service.dart';
 import 'event_detail_screen.dart';
 import 'new_event_screen.dart';
 
@@ -20,11 +21,15 @@ class EventsScreen extends StatefulWidget {
   final EventsService? service;
   final RecommendationsService? recommendationsService;
 
+  /// Servicio de fechas del paso 3 (F-05). Si no llega, se usa el real.
+  final SuggestedDatesService? suggestedDatesService;
+
   const EventsScreen({
     super.key,
     required this.user,
     this.service,
     this.recommendationsService,
+    this.suggestedDatesService,
   });
 
   @override
@@ -114,6 +119,7 @@ class _EventsScreenState extends State<EventsScreen> {
           user: widget.user,
           service: _service,
           recommendationsService: widget.recommendationsService,
+          suggestedDatesService: widget.suggestedDatesService,
           // La lista baja por el constructor, por si se usa el evento como
           // base. Va como copia de solo lectura: solo esta Screen la cambia.
           events: List.unmodifiable(_events),
@@ -138,6 +144,7 @@ class _EventsScreenState extends State<EventsScreen> {
           onEventCreated: _onEventCreated,
           service: _service,
           recommendationsService: widget.recommendationsService,
+          suggestedDatesService: widget.suggestedDatesService,
         ),
       ),
     );

@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 import '../models/auth_user.dart';
 import '../models/event.dart';
 import '../pages/recommendation_page.dart';
+import '../services/events_service.dart';
 import '../services/recommendations_service.dart';
+import '../services/suggested_dates_service.dart';
 import 'edit_block_screen.dart';
 import 'temporality_screen.dart';
 
@@ -17,13 +19,17 @@ class RecommendationScreen extends StatefulWidget {
   final Event draft;
   final Event? baseEvent;
 
-  /// Eventos anteriores de la organización. Ya no se usan para las
-  /// sugerencias (salen de Supabase): solo se pasan al paso 3, que todavía
-  /// calcula sus fechas con ellos.
+  /// Eventos anteriores de la organización. Ya no se usan: las sugerencias
+  /// y las fechas del paso 3 (F-05) salen de Supabase. Se deja para no
+  /// cambiar quién abre esta pantalla.
   final List<Event> history;
 
   /// Servicio que busca y guarda las sugerencias. Si no llega, se usa el real.
   final RecommendationsService? service;
+
+  /// Servicios que solo se pasan al paso 3 y a la confirmación (F-05, F-06).
+  final SuggestedDatesService? datesService;
+  final EventsService? eventsService;
 
   /// Verdadero cuando la persona cambió el tipo o la modalidad al volver al
   /// paso 1: las sugerencias guardadas ya no sirven y se arman de nuevo.
@@ -42,6 +48,8 @@ class RecommendationScreen extends StatefulWidget {
     required this.history,
     this.baseEvent,
     this.service,
+    this.datesService,
+    this.eventsService,
     this.regenerate = false,
     this.onGenerated,
     this.onEventCreated,
@@ -269,7 +277,8 @@ class _RecommendationScreenState extends State<RecommendationScreen> {
           user: widget.user,
           draft: event,
           baseEvent: widget.baseEvent,
-          history: widget.history,
+          service: widget.datesService,
+          eventsService: widget.eventsService,
           onEventCreated: widget.onEventCreated,
         ),
       ),

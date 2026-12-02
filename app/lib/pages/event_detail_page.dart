@@ -20,6 +20,9 @@ class EventDetailPage extends StatelessWidget {
   final VoidCallback? onEdit;
   final VoidCallback? onDelete;
 
+  /// Abre los recordatorios del evento (F-08). Si es nulo, no hay botón.
+  final void Function()? onOpenReminders;
+
   const EventDetailPage({
     super.key,
     required this.event,
@@ -27,6 +30,7 @@ class EventDetailPage extends StatelessWidget {
     required this.onUseAsBase,
     this.onEdit,
     this.onDelete,
+    this.onOpenReminders,
   });
 
   @override
@@ -57,6 +61,10 @@ class EventDetailPage extends StatelessWidget {
                     final recommendations = _RecommendationsSection(
                       event: event,
                       dateEntries: dateEntries,
+                      onOpenReminders:
+                          event.status == EventStatus.configurado
+                          ? onOpenReminders
+                          : null,
                     );
 
                     if (!isWide) {
@@ -328,10 +336,12 @@ class _OperationalSection extends StatelessWidget {
 class _RecommendationsSection extends StatelessWidget {
   final Event event;
   final List<_DateEntry> dateEntries;
+  final void Function()? onOpenReminders;
 
   const _RecommendationsSection({
     required this.event,
     required this.dateEntries,
+    this.onOpenReminders,
   });
 
   @override
@@ -388,6 +398,15 @@ class _RecommendationsSection extends StatelessWidget {
                 date: entry.date,
                 eventDate: event.date,
               ),
+          if (onOpenReminders != null) ...[
+            const SizedBox(height: 4),
+            SecondaryButton(
+              buttonKey: const Key('open_reminders_button'),
+              onPressed: onOpenReminders,
+              icon: Icons.mark_email_unread_outlined,
+              label: 'Recordatorios',
+            ),
+          ],
         ],
       ),
     );

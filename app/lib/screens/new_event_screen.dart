@@ -5,6 +5,7 @@ import '../models/event.dart';
 import '../pages/new_event_page.dart';
 import '../services/events_service.dart';
 import '../services/recommendations_service.dart';
+import '../services/suggested_dates_service.dart';
 import 'recommendation_screen.dart';
 
 /// Screen anfitriona del formulario de evento (F-03).
@@ -26,6 +27,9 @@ class NewEventScreen extends StatefulWidget {
   final EventsService? service;
   final RecommendationsService? recommendationsService;
 
+  /// Servicio de fechas del paso 3 (F-05). Si no llega, se usa el real.
+  final SuggestedDatesService? suggestedDatesService;
+
   const NewEventScreen({
     super.key,
     required this.user,
@@ -36,6 +40,7 @@ class NewEventScreen extends StatefulWidget {
     this.onEventUpdated,
     this.service,
     this.recommendationsService,
+    this.suggestedDatesService,
   });
 
   @override
@@ -278,9 +283,11 @@ class _NewEventScreenState extends State<NewEventScreen> {
           user: widget.user,
           draft: saved,
           baseEvent: _baseEvent,
-          // Solo viaja hasta el paso 3, que todavía usa el historial.
           history: widget.events,
           service: widget.recommendationsService,
+          // Los servicios del paso 3 y de la confirmación (F-05, F-06).
+          datesService: widget.suggestedDatesService,
+          eventsService: widget.service,
           regenerate: regenerate,
           onGenerated: () => _regeneratePending = false,
           onEventCreated: widget.onEventCreated,

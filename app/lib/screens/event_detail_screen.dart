@@ -3,12 +3,15 @@ import 'package:flutter/material.dart';
 import '../services/auth_service.dart';
 import '../services/events_service.dart';
 import '../services/recommendations_service.dart';
+import '../services/reminders_service.dart';
+import '../services/suggested_dates_service.dart';
 import '../components/confirm_dialog.dart';
 import '../components/primary_button.dart';
 import '../models/auth_user.dart';
 import '../models/event.dart';
 import '../pages/event_detail_page.dart';
 import 'new_event_screen.dart';
+import 'reminders_screen.dart';
 
 /// Screen anfitriona del detalle de un evento (F-07).
 /// Mantiene el evento en su estado interno, permite editarlo y eliminarlo
@@ -27,6 +30,12 @@ class EventDetailScreen extends StatefulWidget {
   final EventsService? service;
   final RecommendationsService? recommendationsService;
 
+  /// Servicio de fechas del paso 3 (F-05). Si no llega, se usa el real.
+  final SuggestedDatesService? suggestedDatesService;
+
+  /// Servicio de recordatorios (F-08). Si no llega, se usa el real.
+  final RemindersService? remindersService;
+
   const EventDetailScreen({
     super.key,
     required this.event,
@@ -34,6 +43,8 @@ class EventDetailScreen extends StatefulWidget {
     required this.events,
     this.service,
     this.recommendationsService,
+    this.suggestedDatesService,
+    this.remindersService,
     this.onEventCreated,
     this.onEventUpdated,
     this.onEventDeleted,
@@ -111,6 +122,18 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
     Navigator.of(context).pushNamedAndRemoveUntil('/login', (route) => false);
   }
 
+  /// Abre los recordatorios del evento (F-08).
+  void _openReminders() {
+    Navigator.of(context).pushNamed(
+      '/recordatorios',
+      arguments: RemindersArgs(
+        user: widget.user,
+        event: _currentEvent,
+        service: widget.remindersService,
+      ),
+    );
+  }
+
   void _useAsBase() {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
@@ -121,6 +144,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
           onEventCreated: widget.onEventCreated,
           service: _service,
           recommendationsService: widget.recommendationsService,
+          suggestedDatesService: widget.suggestedDatesService,
         ),
       ),
     );
@@ -236,6 +260,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
               onUseAsBase: _useAsBase,
               onEdit: _openEdit,
               onDelete: _confirmDelete,
+              onOpenReminders: _openReminders,
             )
           : const _AccessDenied(),
     );

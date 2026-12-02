@@ -1,6 +1,6 @@
 # Avance de la implementación · Recomendador de Eventos para Peewah
 
-Actualizado: 2026-12-02 · Hechas: 21 de 21
+Actualizado: 2026-12-02 · Hechas: 33 de 33
 
 Lo escribe la skill `sdd-tecnicas` (tareas nuevas, `[ ]`) y lo marca la skill `sdd-implementar` (`[x]`). Una tarea se marca cuando pasa `flutter analyze` sin errores. La prueba a mano la haces tú: si falla, desmárcala y vuelve a pedirla.
 
@@ -105,3 +105,60 @@ Lo escribe la skill `sdd-tecnicas` (tareas nuevas, `[ ]`) y lo marca la skill `s
   - Hecha: 2026-12-02
   - Archivos: test/features/events/recommendation_test.dart, test/helpers/fake_recommendations_service.dart (nuevo)
   - Notas: Nada.
+
+## TS-05 · Fechas sugeridas
+
+- [x] **T-22** `SuggestedDate.id`, seed de fechas típicas y `SuggestedDatesService.suggest` con búsqueda de la fuente, curva típica, ajuste a hoy y guardado `pending` · CA-1, CA-2, CA-5, CA-6, CA-8 · depende de: T-18
+  - Hecha: 2026-12-02
+  - Archivos: lib/models/event.dart, lib/services/events_service.dart, lib/services/suggested_dates_service.dart (nuevo), supabase/seed.sql
+  - Notas: `SuggestedDate.reject()` ahora sí deja `daysBeforeFinal` en nulo (antes `copyWith(null)` no lo cambiaba). Hay que volver a correr el seed: agrega la recomendación con fechas 30/14/7/1 a cada evento típico. Tras la crítica: `planDates` (pública, con pruebas), reajuste a hoy de la apertura pendiente si se acercó la fecha, y filtro por la organización del usuario.
+- [x] **T-23** `SuggestedDatesService.saveDecision` · CA-3, CA-4, CA-7 · depende de: T-22
+  - Hecha: 2026-12-02
+  - Archivos: lib/services/suggested_dates_service.dart
+  - Notas: Comprueba la organización con `suggested_dates → recommendations → events` antes de escribir.
+- [x] **T-24** `TemporalityScreen` y `TemporalityPage` cargan desde el servicio, con carga, vacío, error, reintento y aviso "de la categoría"; cada decisión se guarda y valida; sale `mock_recommendations.dart` y el `history` del paso 3 · CA-1 a CA-8 · depende de: T-23
+  - Hecha: 2026-12-02
+  - Archivos: lib/screens/temporality_screen.dart, lib/pages/temporality_page.dart, lib/screens/recommendation_screen.dart, lib/screens/new_event_screen.dart, lib/screens/events_screen.dart, lib/screens/event_detail_screen.dart, lib/data/mock_recommendations.dart (borrado), docs/specs/F-05-fechas-sugeridas.md
+  - Notas: Las cuatro Screens de F-02 a F-04 solo reciben y pasan `suggestedDatesService` (y `RecommendationScreen` el `EventsService` para F-06); avisar a Juan y Daniel. Nueva validación: un recordatorio con más días que la apertura no se guarda. Tras la crítica: no se avanza con fechas pendientes, un evento para hoy abre hoy, "Salir sin guardar" en el paso 3 y aviso "Escribe un número de días".
+- [x] **T-25** Pruebas de F-05 con un servicio falso · CA-1 a CA-8 · depende de: T-24
+  - Hecha: 2026-12-02
+  - Archivos: test/helpers/fake_suggested_dates_service.dart (nuevo), test/features/events/temporality_and_confirmation_test.dart, test/features/events/recommendation_test.dart, test/features/events/crud_events_flow_test.dart
+  - Notas: 55 pruebas pasan. Tras la crítica: pruebas de fechas pendientes, evento para hoy, salir desde el paso 3, texto no numérico y `planDates`.
+
+## TS-06 · Confirmar y guardar el evento
+
+- [x] **T-26** `EventsService.discardEvent`; "Salir sin guardar" borra el evento en configuración; atrás vuelve al paso 3 · CA-3, CA-4 · depende de: T-24
+  - Hecha: 2026-12-02
+  - Archivos: lib/services/events_service.dart, lib/screens/confirm_event_screen.dart
+  - Notas: `discardEvent` solo borra eventos de la organización que siguen en `configuring`. Si el borrado falla, igual se sale. La flecha atrás ya no pregunta: vuelve al paso 3.
+- [x] **T-27** `EventsService.completeDetails`, `EventTask.responsibleId` y campos para lo que falte en el resumen (opción A) · CA-1 · depende de: T-26
+  - Hecha: 2026-12-02
+  - Archivos: lib/models/event.dart, lib/services/events_service.dart, lib/components/missing_details_inputs.dart (nuevo), lib/pages/confirm_event_page.dart, lib/screens/confirm_event_screen.dart
+  - Notas: Opción A aprobada. Se busca por nombre (sin mayúsculas ni espacios de los lados) en el origen de fecha más reciente del bloque. El responsable solo se copia si es de la organización.
+- [x] **T-28** `EventsService.confirmEvent`; "Confirmar evento" guarda filas y estado, con "Guardando evento…", error y reintento · CA-1, CA-2, CA-6 · depende de: T-27
+  - Hecha: 2026-12-02
+  - Archivos: lib/services/events_service.dart, lib/screens/confirm_event_screen.dart, lib/pages/confirm_event_page.dart, lib/screens/temporality_screen.dart
+  - Notas: Borra y vuelve a insertar las filas antes de cambiar el estado, así un reintento no duplica. Con esto F-04 CA-6 ya se puede probar a mano. Tras la crítica: un reintento con el evento ya `configured` lo devuelve; si falla la lectura final se devuelve como configurado; orígenes desempatados por `created_at`; el resumen oculta los recordatorios rechazados.
+- [x] **T-29** Pruebas de F-06 con el servicio de eventos falso · CA-1 a CA-4 y CA-6 (CA-5 a mano) · depende de: T-28
+  - Hecha: 2026-12-02
+  - Archivos: test/helpers/fake_events_service.dart, test/features/events/temporality_and_confirmation_test.dart, test/features/events/recommendation_test.dart
+  - Notas: 59 pruebas pasan. CA-5 (15 minutos) se mide a mano. Tras la crítica: CA-3 vuelve hasta el paso 2, cambia una decisión y revisa el resumen.
+
+## TS-08 · Enviar recordatorios por correo
+
+- [x] **T-30** `flutter pub add emailjs`, llaves en `env.example.json` y `EmailService` · CA-1, CA-4 · depende de: ninguna
+  - Hecha: 2026-12-02
+  - Archivos: pubspec.yaml, env.example.json, lib/services/email_service.dart (nuevo)
+  - Notas: `emailjs` se agregó a mano al `pubspec.yaml`. Trae `shared_preferences` (nativo): detener la app y volver a correrla. Las llaves van en `env.json`; sin ellas el envío avisa "El envío de correos no está configurado".
+- [x] **T-31** `Reminder` y `RemindersService` con `fetchReminders` y `send` · CA-1 a CA-6 · depende de: T-30, T-28
+  - Hecha: 2026-12-02
+  - Archivos: lib/models/reminder.dart (nuevo), lib/services/reminders_service.dart (nuevo)
+  - Notas: Reserva el envío en `reminder_sends` antes de enviar (única por recordatorio); si no sale ningún correo, borra la reserva. Una reserva que quedó en `pending` se muestra como "Envío interrumpido". Tras la crítica: cualquier falla antes del primer correo borra la reserva; `remindersFromRow` sale a una función pública.
+- [x] **T-32** `RemindersScreen`, `RemindersPage`, `ReminderCard`, ruta `/recordatorios` y botón "Recordatorios" en el detalle · CA-1 a CA-7 · depende de: T-31
+  - Hecha: 2026-12-02
+  - Archivos: lib/components/reminder_card.dart (nuevo), lib/pages/reminders_page.dart (nuevo), lib/screens/reminders_screen.dart (nuevo), lib/main.dart, lib/pages/event_detail_page.dart, lib/screens/event_detail_screen.dart
+  - Notas: Botón "Recordatorios" solo en eventos configurados; ruta `/recordatorios` con `RemindersArgs`. Tras la crítica: "1 enviado"/"1 fallido" en singular; `RemindersService` opcional en el detalle y en `RemindersArgs`.
+- [x] **T-33** Pruebas de F-08 con un servicio falso · CA-1 a CA-7 · depende de: T-32
+  - Hecha: 2026-12-02
+  - Archivos: test/helpers/fake_reminders_service.dart (nuevo), test/features/events/reminders_test.dart (nuevo)
+  - Notas: 72 pruebas pasan. CA-2 (rechazados fuera) lo hace el filtro de `fetchReminders` y se prueba a mano. Tras la crítica: prueba de CA-2 con `remindersFromRow`.

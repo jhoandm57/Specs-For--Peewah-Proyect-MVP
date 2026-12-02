@@ -123,6 +123,9 @@ class EventCodes {
       ? SuggestedDateType.recordatorio
       : SuggestedDateType.apertura;
 
+  static String dateTypeValue(SuggestedDateType type) =>
+      type == SuggestedDateType.recordatorio ? 'reminder' : 'opening';
+
   static List<String> items(String? content) {
     if (content == null || content.trim().isEmpty) return const [];
     try {
@@ -180,17 +183,25 @@ class ScheduleActivity {
       time: time.length >= 5 ? time.substring(0, 5) : time,
     );
   }
+
+  /// Verdadero si la hora es válida (`HH:mm`). Una actividad que salió de un
+  /// bloque editado llega con `'--:--'` hasta que se le escribe la hora.
+  bool get hasTime => RegExp(r'^\d{2}:\d{2}$').hasMatch(time);
 }
 
 class EventTask {
   final String name;
   final String responsible;
+
+  /// Id del miembro responsable en `members`. Nulo si no tiene.
+  final String? responsibleId;
   final int daysBeforeDue;
 
   const EventTask({
     required this.name,
     required this.responsible,
     required this.daysBeforeDue,
+    this.responsibleId,
   });
 
   factory EventTask.fromMap(Map<String, dynamic> map) {
@@ -198,6 +209,7 @@ class EventTask {
     return EventTask(
       name: map['name'] as String,
       responsible: member?['name'] as String? ?? 'Sin responsable',
+      responsibleId: map['responsible_id'] as String?,
       daysBeforeDue: map['days_before_due'] as int? ?? 0,
     );
   }
@@ -277,12 +289,15 @@ class RecommendationBlock {
 }
 
 class SuggestedDate {
+  /// Id de la fila en `suggested_dates`. Es nulo en los datos simulados.
+  final String? id;
   final SuggestedDateType type;
   final int daysBeforeSuggested;
   final int? daysBeforeFinal;
   final RecommendationDecision decision;
 
   const SuggestedDate({
+    this.id,
     required this.type,
     required this.daysBeforeSuggested,
     required this.daysBeforeFinal,
@@ -291,6 +306,7 @@ class SuggestedDate {
 
   factory SuggestedDate.fromMap(Map<String, dynamic> map) {
     return SuggestedDate(
+      id: map['id'] as String?,
       type: EventCodes.dateType(map['type'] as String?),
       daysBeforeSuggested: map['suggested_days_before'] as int? ?? 0,
       daysBeforeFinal: map['final_days_before'] as int?,
@@ -308,10 +324,9 @@ class SuggestedDate {
     daysBeforeFinal: days,
   );
 
-  SuggestedDate reject() => copyWith(
-    decision: RecommendationDecision.rechazado,
-    daysBeforeFinal: null,
-  );
+  /// La fecha queda rechazada y sin días finales.
+  SuggestedDate reject() =>
+      copyWith(decision: RecommendationDecision.rechazado, clearFinal: true);
 
   int? get currentDaysBefore => switch (decision) {
     RecommendationDecision.editado => daysBeforeFinal,
@@ -319,16 +334,22 @@ class SuggestedDate {
     _ => daysBeforeSuggested,
   };
 
+  /// `clearFinal` deja `daysBeforeFinal` en nulo, porque pasar `null` no lo
+  /// cambia.
   SuggestedDate copyWith({
     SuggestedDateType? type,
     int? daysBeforeSuggested,
     int? daysBeforeFinal,
+    bool clearFinal = false,
     RecommendationDecision? decision,
   }) {
     return SuggestedDate(
+      id: id,
       type: type ?? this.type,
       daysBeforeSuggested: daysBeforeSuggested ?? this.daysBeforeSuggested,
-      daysBeforeFinal: daysBeforeFinal ?? this.daysBeforeFinal,
+      daysBeforeFinal: clearFinal
+          ? null
+          : daysBeforeFinal ?? this.daysBeforeFinal,
       decision: decision ?? this.decision,
     );
   }
