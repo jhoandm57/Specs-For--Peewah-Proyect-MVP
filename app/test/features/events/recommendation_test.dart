@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:app/data/mock_users.dart';
+import '../../helpers/test_users.dart';
 import 'package:app/data/mock_events.dart';
 import 'package:app/data/mock_recommendations.dart';
 import 'package:app/models/event.dart';

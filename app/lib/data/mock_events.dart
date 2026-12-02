@@ -1,5 +1,6 @@
-import 'mock_users.dart';
 import '../models/event.dart';
+
+const mockOrganizationId = 'org-peewah-01';
 
 const defaultRegistrationFields = <RegistrationField>[
   RegistrationField(name: 'Nombre completo', required: true),
