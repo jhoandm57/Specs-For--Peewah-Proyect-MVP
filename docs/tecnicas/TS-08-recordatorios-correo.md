@@ -1,7 +1,7 @@
 ---
 id: TS-08
 titulo: Enviar recordatorios por correo
-version: 0.2.0
+version: 0.2.1
 fecha: 2026-12-02
 estado: implementada
 funcional: F-08 0.3.1
@@ -15,7 +15,7 @@ Desde el detalle de un evento configurado, el botón "Recordatorios" abre `Remin
 
 ## Preparación
 
-- **EmailJS (a mano, en emailjs.com):** crear un servicio de correo y una plantilla. La plantilla usa `{{to_email}}` como destinatario y `{{to_name}}`, `{{event_name}}`, `{{event_date}}` y `{{event_modality}}` en el texto. En *Account → Security*, activar las llamadas desde aplicaciones que no son navegador (para Android y escritorio).
+- **EmailJS (a mano, en emailjs.com):** crear un servicio de correo y una plantilla. La plantilla usa `{{to_email}}` como destinatario y `{{to_name}}`, `{{event_name}}`, `{{event_date}}` y `{{event_modality}}` en el texto. En *Account → Security → API Settings*, dejar el modo **Client-side** (el que viene por defecto): acepta envíos desde navegadores y apps móviles con solo la Public Key, que es como envía la app. Si en Android o escritorio el envío falla, probar el modo **Hybrid** sin exigir la Private Key. (EmailJS quitó la antigua opción de "aplicaciones que no son navegador".)
 - **`app/env.json` (local, ignorado por git):** agregar `EMAILJS_PUBLIC_KEY`, `EMAILJS_SERVICE_ID` y `EMAILJS_TEMPLATE_ID`. La app se sigue corriendo con `--dart-define-from-file=env.json`. La private key de EmailJS no se usa: es un secreto y no puede ir dentro de la app (AD-04).
 - **Supabase:** ninguna. `reminder_sends` ya existe en la migración inicial y es única por `suggested_date_id`.
 
@@ -67,7 +67,7 @@ Desde el detalle de un evento configurado, el botón "Recordatorios" abre `Remin
 
 ## Paquetes y plataformas
 
-- `emailjs` · envío de correos sin servidor. No pide permisos nativos. En Android, la app ya necesita Internet para Supabase. En Android y escritorio hay que activar en la cuenta de EmailJS las llamadas desde aplicaciones que no son navegador.
+- `emailjs` · envío de correos sin servidor. No pide permisos nativos. En Android, la app ya necesita Internet para Supabase. La cuenta de EmailJS debe estar en modo **Client-side** (ver *Preparación*); si en Android o escritorio el envío falla, probar **Hybrid**.
 
 ## Errores
 
@@ -96,5 +96,6 @@ Desde el detalle de un evento configurado, el botón "Recordatorios" abre `Remin
 
 ## Historial
 
+- 0.2.1 · 2026-12-02 · *Preparación* y *Paquetes y plataformas* dicen el modo de API de EmailJS (Client-side o Hybrid) en lugar de la opción de "aplicaciones que no son navegador", que EmailJS ya no tiene.
 - 0.2.0 · 2026-12-02 · Tras la crítica: si falla algo antes de que salga cualquier correo, se borra la reserva y el recordatorio sigue pendiente; el filtro de rechazados sale a `RemindersService.remindersFromRow` (con prueba de CA-2); "1 enviado" / "1 fallido" en singular; `EventDetailScreen` y `RemindersArgs` aceptan un `RemindersService` opcional para las pruebas.
 - 0.1.0 · 2026-12-02 · Primera versión.
