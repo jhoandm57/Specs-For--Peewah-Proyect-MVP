@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 enum EventCategory { congreso, feria, seminario, taller }
 
 extension EventCategoryX on EventCategory {
@@ -58,11 +60,91 @@ extension SuggestedDateTypeX on SuggestedDateType {
   };
 }
 
+/// Traducciones entre los valores de la base de datos y los enums de la app.
+class EventCodes {
+  static EventCategory category(String? name) {
+    final normalized = (name ?? '')
+        .toLowerCase()
+        .replaceAll('á', 'a')
+        .replaceAll('é', 'e')
+        .replaceAll('í', 'i')
+        .replaceAll('ó', 'o')
+        .replaceAll('ú', 'u');
+    return EventCategory.values.firstWhere(
+      (c) => normalized.contains(c.name),
+      orElse: () => EventCategory.congreso,
+    );
+  }
+
+  static EventModality modality(String? value) => switch (value) {
+    'virtual' => EventModality.virtual,
+    'hybrid' => EventModality.hibrida,
+    _ => EventModality.presencial,
+  };
+
+  static String modalityValue(EventModality modality) => switch (modality) {
+    EventModality.presencial => 'in_person',
+    EventModality.virtual => 'virtual',
+    EventModality.hibrida => 'hybrid',
+  };
+
+  static EventStatus status(String? value) => value == 'configured'
+      ? EventStatus.configurado
+      : EventStatus.enConfiguracion;
+
+  static RecommendationDecision decision(String? value) => switch (value) {
+    'accepted' => RecommendationDecision.aceptado,
+    'edited' => RecommendationDecision.editado,
+    'rejected' => RecommendationDecision.rechazado,
+    _ => RecommendationDecision.pendiente,
+  };
+
+  static RecommendationBlockType blockType(String? value) => switch (value) {
+    'schedule' => RecommendationBlockType.cronograma,
+    'tasks' => RecommendationBlockType.tareas,
+    _ => RecommendationBlockType.formulario,
+  };
+
+  static SuggestedDateType dateType(String? value) => value == 'reminder'
+      ? SuggestedDateType.recordatorio
+      : SuggestedDateType.apertura;
+
+  static List<String> items(String? content) {
+    if (content == null || content.trim().isEmpty) return const [];
+    try {
+      final decoded = jsonDecode(content);
+      if (decoded is List) return decoded.map((e) => '$e').toList();
+    } on FormatException {
+      return content
+          .split('\n')
+          .map((line) => line.trim())
+          .where((line) => line.isNotEmpty)
+          .toList();
+    }
+    return [content];
+  }
+
+  static String itemsValue(List<String> items) => jsonEncode(items);
+
+  static List<Map<String, dynamic>> rows(Object? value) {
+    if (value is List) return value.cast<Map<String, dynamic>>().toList();
+    if (value is Map<String, dynamic>) return [value];
+    return <Map<String, dynamic>>[];
+  }
+}
+
 class RegistrationField {
   final String name;
   final bool required;
 
   const RegistrationField({required this.name, required this.required});
+
+  factory RegistrationField.fromMap(Map<String, dynamic> map) {
+    return RegistrationField(
+      name: map['name'] as String,
+      required: map['is_required'] as bool? ?? false,
+    );
+  }
 }
 
 class ScheduleActivity {
@@ -75,6 +157,15 @@ class ScheduleActivity {
     required this.dayRelative,
     required this.time,
   });
+
+  factory ScheduleActivity.fromMap(Map<String, dynamic> map) {
+    final time = map['activity_time'] as String? ?? '';
+    return ScheduleActivity(
+      name: map['name'] as String,
+      dayRelative: map['relative_day'] as int? ?? 0,
+      time: time.length >= 5 ? time.substring(0, 5) : time,
+    );
+  }
 }
 
 class EventTask {
@@ -87,6 +178,15 @@ class EventTask {
     required this.responsible,
     required this.daysBeforeDue,
   });
+
+  factory EventTask.fromMap(Map<String, dynamic> map) {
+    final member = map['members'] as Map<String, dynamic>?;
+    return EventTask(
+      name: map['name'] as String,
+      responsible: member?['name'] as String? ?? 'Sin responsable',
+      daysBeforeDue: map['days_before_due'] as int? ?? 0,
+    );
+  }
 }
 
 class RecommendationBlock {
@@ -103,6 +203,20 @@ class RecommendationBlock {
     this.finalItems = const [],
     this.originEvents = const [],
   });
+
+  factory RecommendationBlock.fromMap(Map<String, dynamic> map) {
+    final origins = EventCodes.rows(map['block_origins'])
+        .map((o) => (o['events'] as Map<String, dynamic>?)?['name'] as String?)
+        .whereType<String>()
+        .toList();
+    return RecommendationBlock(
+      type: EventCodes.blockType(map['type'] as String?),
+      decision: EventCodes.decision(map['decision'] as String?),
+      suggestedItems: EventCodes.items(map['suggested_content'] as String?),
+      finalItems: EventCodes.items(map['final_content'] as String?),
+      originEvents: origins,
+    );
+  }
 
   /// El bloque queda aceptado con el contenido que sugirió el sistema.
   RecommendationBlock accept() => copyWith(
@@ -156,6 +270,15 @@ class SuggestedDate {
     required this.decision,
   });
 
+  factory SuggestedDate.fromMap(Map<String, dynamic> map) {
+    return SuggestedDate(
+      type: EventCodes.dateType(map['type'] as String?),
+      daysBeforeSuggested: map['suggested_days_before'] as int? ?? 0,
+      daysBeforeFinal: map['final_days_before'] as int?,
+      decision: EventCodes.decision(map['decision'] as String?),
+    );
+  }
+
   SuggestedDate accept() => copyWith(
     decision: RecommendationDecision.aceptado,
     daysBeforeFinal: daysBeforeSuggested,
@@ -203,6 +326,23 @@ class EventRecommendation {
     this.simulated = true,
   });
 
+  factory EventRecommendation.fromMap(Object? value) {
+    final rows = EventCodes.rows(value);
+    if (rows.isEmpty) {
+      return const EventRecommendation(blocks: [], dates: [], simulated: false);
+    }
+    final recommendation = rows.first;
+    return EventRecommendation(
+      blocks: EventCodes.rows(recommendation['recommendation_blocks'])
+          .map(RecommendationBlock.fromMap)
+          .toList(),
+      dates: EventCodes.rows(recommendation['suggested_dates'])
+          .map(SuggestedDate.fromMap)
+          .toList(),
+      simulated: false,
+    );
+  }
+
   EventRecommendation copyWith({
     List<RecommendationBlock>? blocks,
     List<SuggestedDate>? dates,
@@ -247,6 +387,42 @@ class Event {
     required this.recommendation,
     this.baseEventName,
   });
+
+  factory Event.fromMap(Map<String, dynamic> map) {
+    final category = map['categories'] as Map<String, dynamic>?;
+    final baseEvent = map['base_event'] as Map<String, dynamic>?;
+    final registrations = EventCodes.rows(map['registrations']);
+    final fields = EventCodes.rows(map['form_fields'])
+      ..sort(
+        (a, b) => (a['sort_order'] as int? ?? 0).compareTo(
+          b['sort_order'] as int? ?? 0,
+        ),
+      );
+    final activities = EventCodes.rows(map['activities'])
+      ..sort(
+        (a, b) => (a['relative_day'] as int? ?? 0).compareTo(
+          b['relative_day'] as int? ?? 0,
+        ),
+      );
+    return Event(
+      id: map['id'] as String,
+      organizationId: map['organization_id'] as String? ?? '',
+      name: map['name'] as String,
+      category: EventCodes.category(category?['name'] as String?),
+      modality: EventCodes.modality(map['modality'] as String?),
+      estimatedAttendees: map['estimated_size'] as int? ?? 0,
+      registrations: registrations.isEmpty
+          ? 0
+          : registrations.first['count'] as int? ?? 0,
+      date: DateTime.parse(map['event_date'] as String),
+      status: EventCodes.status(map['status'] as String?),
+      baseEventName: baseEvent?['name'] as String?,
+      registrationFields: fields.map(RegistrationField.fromMap).toList(),
+      schedule: activities.map(ScheduleActivity.fromMap).toList(),
+      tasks: EventCodes.rows(map['tasks']).map(EventTask.fromMap).toList(),
+      recommendation: EventRecommendation.fromMap(map['recommendations']),
+    );
+  }
 
   Event copyWith({
     String? id,
