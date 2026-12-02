@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import '../../helpers/fake_events_service.dart';
 import '../../helpers/fake_recommendations_service.dart';
 import '../../helpers/test_users.dart';
+import 'package:app/data/mock_events.dart';
 import 'package:app/models/auth_user.dart';
 import 'package:app/models/event.dart';
 import 'package:app/screens/new_event_screen.dart';
@@ -13,6 +14,7 @@ Future<void> _pumpStep1(
   FakeEventsService service, {
   FakeRecommendationsService? recommendations,
   AuthUser user = mockAdminUser,
+  List<Event> events = const [],
 }) async {
   tester.view.physicalSize = const Size(1200, 1000);
   tester.view.devicePixelRatio = 1.0;
@@ -22,7 +24,7 @@ Future<void> _pumpStep1(
     MaterialApp(
       home: NewEventScreen(
         user: user,
-        events: const [],
+        events: events,
         service: service,
         recommendationsService: recommendations ?? FakeRecommendationsService(),
       ),
@@ -215,7 +217,103 @@ void main() {
       expect(recommendations.regenerateFlags, [false, true]);
     });
 
-    testWidgets('solo un administrador puede crear eventos', (tester) async {
+    testWidgets('F-04 CA-10: cambiar la modalidad al volver también regenera', (
+      tester,
+    ) async {
+      final service = FakeEventsService([]);
+      final recommendations = FakeRecommendationsService();
+      await _pumpStep1(tester, service, recommendations: recommendations);
+      await _fillForm(tester);
+      await _tapKey(tester, 'save_event_button');
+      await _tapKey(tester, 'recommendation_back_button');
+
+      await tester.tap(find.byKey(const ValueKey('modality-presencial')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Virtual').last);
+      await tester.pumpAndSettle();
+      await _tapKey(tester, 'save_event_button');
+
+      expect(service.updated.single.modality, EventModality.virtual);
+      expect(recommendations.regenerateFlags, [false, true]);
+    });
+
+    testWidgets('si el paso 2 falla tras cambiar el tipo, volver sigue regenerando', (
+      tester,
+    ) async {
+      final service = FakeEventsService([]);
+      final recommendations = FakeRecommendationsService();
+      await _pumpStep1(tester, service, recommendations: recommendations);
+      await _fillForm(tester);
+      await _tapKey(tester, 'save_event_button');
+      await _tapKey(tester, 'recommendation_back_button');
+
+      await tester.tap(find.byKey(const ValueKey('category-seminario')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Taller').last);
+      await tester.pumpAndSettle();
+      recommendations.failLoad = true;
+      await _tapKey(tester, 'save_event_button');
+      expect(
+        find.byKey(const Key('recommendation_error_message')),
+        findsOneWidget,
+      );
+
+      // Vuelve sin reintentar y guarda otra vez sin cambiar nada.
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      recommendations.failLoad = false;
+      await _tapKey(tester, 'save_event_button');
+
+      expect(recommendations.regenerateFlags, [false, true, true]);
+    });
+
+    testWidgets('CA-7: cambiar el evento base actualiza los asistentes en pantalla', (
+      tester,
+    ) async {
+      final own = mockEvents
+          .where((e) => e.organizationId == mockAdminUser.organizationId)
+          .toList();
+      final first = own.first;
+      final second = own.firstWhere(
+        (e) => e.estimatedAttendees != first.estimatedAttendees,
+      );
+      await _pumpStep1(tester, FakeEventsService([]), events: own);
+
+      await _tapKey(tester, 'base-none');
+      await tester.tap(find.text(first.name).last);
+      await tester.pumpAndSettle();
+      await _tapKey(tester, 'base-${first.id}');
+      await tester.tap(find.text(second.name).last);
+      await tester.pumpAndSettle();
+
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('event_attendees_input')),
+          matching: find.text('${second.estimatedAttendees}'),
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('CA-9: un tamaño de cero no deja avanzar', (tester) async {
+      final service = FakeEventsService([]);
+      await _pumpStep1(tester, service);
+      await _fillForm(tester);
+      await tester.enterText(
+        find.byKey(const Key('event_attendees_input')),
+        '0',
+      );
+
+      await _tapKey(tester, 'save_event_button');
+
+      expect(
+        find.text('Escribe un número de asistentes mayor que cero'),
+        findsOneWidget,
+      );
+      expect(service.created, isEmpty);
+    });
+
+    testWidgets('CA-8: solo un administrador puede crear eventos', (tester) async {
       final service = FakeEventsService([]);
       await _pumpStep1(tester, service, user: mockCollaboratorUser);
 

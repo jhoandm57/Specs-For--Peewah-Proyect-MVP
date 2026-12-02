@@ -78,11 +78,11 @@ Lo escribe la skill `sdd-tecnicas` (tareas nuevas, `[ ]`) y lo marca la skill `s
   - Hecha: 2026-12-02
   - Archivos: lib/models/event.dart, lib/services/events_service.dart
   - Notas: `EventDraft`; ids de recomendación, bloque y `baseEventId` en el modelo; `eventColumns` los pide.
-- [x] **T-16** `NewEventScreen` y `NewEventPage` guardan el evento al pulsar "Siguiente", con "Guardando…", error que conserva los datos y reintento, y actualizan la misma fila si se vuelve del paso 2 · CA-1, CA-2, CA-3, CA-4, CA-5, CA-6 · depende de: T-15
+- [x] **T-16** `NewEventScreen` y `NewEventPage` guardan el evento al pulsar "Siguiente", con "Guardando…", error que conserva los datos y reintento, y actualizan la misma fila si se vuelve del paso 2 · CA-1 a CA-9 · depende de: T-15
   - Hecha: 2026-12-02
   - Archivos: lib/screens/new_event_screen.dart, lib/pages/new_event_page.dart, lib/screens/events_screen.dart, lib/screens/event_detail_screen.dart
-  - Notas: Al volver del paso 2 actualiza la misma fila con `updateEvent`.
-- [x] **T-17** Pruebas de F-03 con un servicio falso · CA-1 a CA-6 · depende de: T-16
+  - Notas: Al volver del paso 2 actualiza la misma fila con `updateEvent`. Tras la crítica: `_regeneratePending`, mensajes por tipo de error, asistentes que siguen al evento base y `updateEvent(user, event)` con filtro de organización.
+- [x] **T-17** Pruebas de F-03 con un servicio falso · CA-1, CA-2, CA-4 a CA-9 (CA-3 a mano) · depende de: T-16
   - Hecha: 2026-12-02
   - Archivos: test/features/events/describe_event_test.dart (nuevo), test/helpers/fake_events_service.dart
   - Notas: Nada.
@@ -96,12 +96,12 @@ Lo escribe la skill `sdd-tecnicas` (tareas nuevas, `[ ]`) y lo marca la skill `s
 - [x] **T-19** `RecommendationsService.saveDecision` · CA-4, CA-6 · depende de: T-18
   - Hecha: 2026-12-02
   - Archivos: lib/services/recommendations_service.dart
-  - Notas: `saveDecision(block, user)`: el bloque ya trae la decisión.
-- [x] **T-20** `RecommendationScreen` y `RecommendationPage` cargan desde el servicio, con carga, vacío, error, reintento y aviso típico; cada decisión se guarda; salen `searchDelay` y `suggestBlocks` · CA-1 a CA-8 · depende de: T-16, T-19
+  - Notas: `saveDecision(block, user)`: el bloque ya trae la decisión. Tras la crítica: verifica que actualizó una fila; `generate` recibe el usuario y valida la organización.
+- [x] **T-20** `RecommendationScreen` y `RecommendationPage` cargan desde el servicio, con carga, vacío, error, reintento y aviso típico; cada decisión se guarda; salen `searchDelay` y `suggestBlocks` · CA-1 a CA-11 · depende de: T-16, T-19
   - Hecha: 2026-12-02
-  - Archivos: lib/screens/recommendation_screen.dart, lib/pages/recommendation_page.dart, lib/data/mock_recommendations.dart
-  - Notas: `history` solo se pasa al paso 3.
-- [x] **T-21** Pruebas de F-04 con un servicio falso · CA-1 a CA-8 · depende de: T-20
+  - Archivos: lib/screens/recommendation_screen.dart, lib/pages/recommendation_page.dart
+  - Notas: `history` solo se pasa al paso 3. `searchDelay` y `suggestBlocks` salieron de lib/data/mock_recommendations.dart, que solo conserva `suggestDates` de F-05. Tras la crítica: rollback por bloque y no se avanza con guardados pendientes.
+- [x] **T-21** Pruebas de F-04 con un servicio falso · CA-1 a CA-5 y CA-8 a CA-11 (CA-6 depende de F-06/F-07; CA-7 a mano) · depende de: T-20
   - Hecha: 2026-12-02
   - Archivos: test/features/events/recommendation_test.dart, test/helpers/fake_recommendations_service.dart (nuevo)
   - Notas: Nada.

@@ -19,6 +19,7 @@ class FakeEventsService implements EventsService {
 
   @override
   Future<Event> createEvent(AuthUser user, EventDraft draft) async {
+    if (!user.isAdmin) throw const EventsServiceException(EventsError.noAccess);
     if (failSave) throw const EventsServiceException(EventsError.network);
     created.add(draft);
     return Event(
@@ -61,7 +62,7 @@ class FakeEventsService implements EventsService {
   }
 
   @override
-  Future<Event> updateEvent(Event event) async {
+  Future<Event> updateEvent(AuthUser user, Event event) async {
     if (failSave) throw const EventsServiceException(EventsError.network);
     updated.add(event);
     final index = events.indexWhere((e) => e.id == event.id);

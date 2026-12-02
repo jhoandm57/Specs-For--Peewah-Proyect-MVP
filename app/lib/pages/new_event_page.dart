@@ -213,16 +213,22 @@ class NewEventPage extends StatelessWidget {
                       LayoutBuilder(
                         builder: (context, constraints) {
                           final isWide = constraints.maxWidth >= 560;
-                          final attendeesField = AppTextField(
-                            fieldKey: const Key('event_attendees_input'),
-                            initialValue: attendees,
-                            onChanged: onAttendeesChanged,
-                            keyboardType: TextInputType.number,
-                            textInputAction: TextInputAction.next,
-                            labelText: 'Número de asistentes *',
-                            hintText: 'Ej. 250',
-                            prefixIcon: Icons.people_outline,
-                            errorText: attendeesError,
+                          // La llave cambia con el evento base: el campo
+                          // solo lee initialValue al crearse, así que sin
+                          // ella no mostraría los asistentes del nuevo base.
+                          final attendeesField = KeyedSubtree(
+                            key: ValueKey('attendees-${baseEvent?.id}'),
+                            child: AppTextField(
+                              fieldKey: const Key('event_attendees_input'),
+                              initialValue: attendees,
+                              onChanged: onAttendeesChanged,
+                              keyboardType: TextInputType.number,
+                              textInputAction: TextInputAction.next,
+                              labelText: 'Número de asistentes *',
+                              hintText: 'Ej. 250',
+                              prefixIcon: Icons.people_outline,
+                              errorText: attendeesError,
+                            ),
                           );
                           final dateField = _DateField(
                             date: date,
@@ -251,7 +257,7 @@ class NewEventPage extends StatelessWidget {
                       ),
                       const SizedBox(height: 10),
                       const Text(
-                        'La fecha del evento debe ser futura y el número de asistentes mayor que cero.',
+                        'La fecha no puede ser anterior a hoy y el número de asistentes debe ser mayor que cero.',
                         style: TextStyle(
                           color: AppColors.gray500,
                           fontSize: 11.5,

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../services/auth_service.dart';
 import '../services/events_service.dart';
+import '../services/recommendations_service.dart';
 import '../components/confirm_dialog.dart';
 import '../components/primary_button.dart';
 import '../models/auth_user.dart';
@@ -24,6 +25,7 @@ class EventDetailScreen extends StatefulWidget {
   final ValueChanged<Event>? onEventUpdated;
   final ValueChanged<String>? onEventDeleted;
   final EventsService? service;
+  final RecommendationsService? recommendationsService;
 
   const EventDetailScreen({
     super.key,
@@ -31,6 +33,7 @@ class EventDetailScreen extends StatefulWidget {
     required this.user,
     required this.events,
     this.service,
+    this.recommendationsService,
     this.onEventCreated,
     this.onEventUpdated,
     this.onEventDeleted,
@@ -117,6 +120,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
           baseEvent: _currentEvent,
           onEventCreated: widget.onEventCreated,
           service: _service,
+          recommendationsService: widget.recommendationsService,
         ),
       ),
     );
@@ -130,13 +134,14 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
               user: widget.user,
               events: widget.events,
               eventToEdit: _currentEvent,
+              service: _service,
             ),
       ),
     );
 
     if (updated == null || !mounted) return;
     try {
-      await _service.updateEvent(updated);
+      await _service.updateEvent(widget.user, updated);
     } catch (_) {
       if (!mounted) return;
       _showSaveError();

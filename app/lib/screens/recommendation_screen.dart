@@ -30,6 +30,11 @@ class RecommendationScreen extends StatefulWidget {
   final bool regenerate;
   final ValueChanged<Event>? onEventCreated;
 
+  /// Se llama cuando las sugerencias quedaron armadas y guardadas; la
+  /// pantalla anfitriona del paso 1 la usa para saber que ya no hace falta
+  /// regenerar.
+  final void Function()? onGenerated;
+
   const RecommendationScreen({
     super.key,
     required this.user,
@@ -38,6 +43,7 @@ class RecommendationScreen extends StatefulWidget {
     this.baseEvent,
     this.service,
     this.regenerate = false,
+    this.onGenerated,
     this.onEventCreated,
   });
 
@@ -55,6 +61,9 @@ class _RecommendationScreenState extends State<RecommendationScreen> {
   // no debe borrar las decisiones ya tomadas.
   late var _regenerate = widget.regenerate;
   var _showMissingDecisions = false;
+  // Decisiones que todavía se están guardando; mientras haya alguna no se
+  // avanza al paso 3.
+  var _pendingSaves = 0;
   var _blocks = <RecommendationBlock>[];
   String? _recommendationId;
   String? _loadError;
@@ -74,9 +83,11 @@ class _RecommendationScreenState extends State<RecommendationScreen> {
     try {
       final suggestions = await _service.generate(
         widget.draft,
+        widget.user,
         regenerate: _regenerate,
       );
       if (!mounted) return;
+      widget.onGenerated?.call();
       setState(() {
         _regenerate = false;
         _recommendationId = suggestions.recommendation.id;
@@ -84,6 +95,18 @@ class _RecommendationScreenState extends State<RecommendationScreen> {
         _usesTypicalConfiguration = suggestions.usesTypicalConfiguration;
         _noSuggestions = suggestions.noSuggestions;
         _loading = false;
+      });
+    } on RecommendationsServiceException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _loadError = switch (e.error) {
+          RecommendationsError.noAccess =>
+            'Solo un administrador puede configurar eventos.',
+          RecommendationsError.notFound =>
+            'No se encontró el evento. Vuelve al paso 1',
+          _ => 'No se pudieron generar las sugerencias',
+        };
       });
     } catch (_) {
       if (!mounted) return;
@@ -100,21 +123,34 @@ class _RecommendationScreenState extends State<RecommendationScreen> {
     RecommendationBlockType type,
     RecommendationBlock Function(RecommendationBlock block) change,
   ) async {
-    final previous = _blocks;
-    final changed = change(previous.firstWhere((block) => block.type == type));
+    // Una decisión a la vez: mientras se guarda una, los botones no hacen
+    // nada, así dos guardados nunca se cruzan ni llegan en desorden.
+    if (_pendingSaves > 0) return;
+    final before = _blocks.firstWhere((block) => block.type == type);
+    final changed = change(before);
     setState(() {
       _blocks = [
-        for (final block in previous) block.type == type ? changed : block,
+        for (final block in _blocks) block.type == type ? changed : block,
       ];
       _showMissingDecisions = false;
       _saveError = null;
+      _pendingSaves++;
     });
     try {
       await _service.saveDecision(changed, widget.user);
-    } catch (_) {
       if (!mounted) return;
       setState(() {
-        _blocks = previous;
+        _pendingSaves--;
+        _saveError = null;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      // Solo se devuelve este bloque: las decisiones de los demás siguen.
+      setState(() {
+        _pendingSaves--;
+        _blocks = [
+          for (final block in _blocks) block.type == type ? before : block,
+        ];
         _saveError = 'No se pudo guardar la decisión. Inténtalo de nuevo';
       });
     }
@@ -128,6 +164,10 @@ class _RecommendationScreenState extends State<RecommendationScreen> {
   }
 
   void _next() {
+    if (_pendingSaves > 0) {
+      setState(() => _saveError = 'Espera a que se guarde la decisión');
+      return;
+    }
     final allDecided = _blocks.every(
       (block) => block.decision != RecommendationDecision.pendiente,
     );

@@ -74,6 +74,9 @@ class EventsService {
   /// Guarda el evento del paso 1 con estado `configuring` (F-03) y lo
   /// devuelve con su id real.
   Future<Event> createEvent(AuthUser user, EventDraft draft) async {
+    if (!user.isAdmin) {
+      throw const EventsServiceException(EventsError.noAccess);
+    }
     try {
       final categoryId = await _categoryId(draft.category);
       final row = await _client
@@ -138,14 +141,17 @@ class EventsService {
     return match['id'] as String;
   }
 
-  Future<Event> updateEvent(Event event) async {
+  Future<Event> updateEvent(AuthUser user, Event event) async {
+    if (!user.isAdmin || event.organizationId != user.organizationId) {
+      throw const EventsServiceException(EventsError.noAccess);
+    }
     try {
       final categories = await _client.from('categories').select('id, name');
       final category = categories.firstWhere(
         (c) => EventCodes.category(c['name'] as String?) == event.category,
         orElse: () => throw const EventsServiceException(EventsError.notFound),
       );
-      await _client
+      final updated = await _client
           .from('events')
           .update({
             'name': event.name,
@@ -155,7 +161,12 @@ class EventsService {
             'estimated_size': event.estimatedAttendees,
             'event_date': _dateValue(event.date),
           })
-          .eq('id', event.id);
+          .eq('id', event.id)
+          .eq('organization_id', user.organizationId)
+          .select('id');
+      if (updated.isEmpty) {
+        throw const EventsServiceException(EventsError.notFound);
+      }
       return event;
     } on EventsServiceException {
       rethrow;

@@ -4,7 +4,7 @@ import 'package:app/models/auth_user.dart';
 import 'package:app/models/event.dart';
 
 /// Por qué falló una operación con recomendaciones.
-enum RecommendationsError { notFound, network, unknown }
+enum RecommendationsError { noAccess, notFound, network, unknown }
 
 /// Error de recomendaciones que las Screens traducen a un texto.
 class RecommendationsServiceException implements Exception {
@@ -52,10 +52,31 @@ class RecommendationsService {
   /// `regenerate` borra la anterior y arma una nueva: se usa cuando la
   /// persona cambió el tipo o la modalidad en el paso 1.
   Future<RecommendationSuggestions> generate(
-    Event event, {
+    Event event,
+    AuthUser user, {
     bool regenerate = false,
   }) async {
+    if (!user.isAdmin) {
+      throw const RecommendationsServiceException(
+        RecommendationsError.noAccess,
+      );
+    }
     try {
+      // El evento se busca filtrando por la organización del usuario (AD-09):
+      // si no aparece, no existe o es de otra organización, y no se toca nada.
+      final own = await _client
+          .from('events')
+          .select('category_id')
+          .eq('id', event.id)
+          .eq('organization_id', user.organizationId)
+          .maybeSingle();
+      if (own == null) {
+        throw const RecommendationsServiceException(
+          RecommendationsError.notFound,
+        );
+      }
+      final categoryId = own['category_id'];
+
       if (regenerate) {
         await _client.from('recommendations').delete().eq('event_id', event.id);
       } else {
@@ -66,13 +87,6 @@ class RecommendationsService {
             .maybeSingle();
         if (existing != null) return _fromExisting(existing);
       }
-
-      final own = await _client
-          .from('events')
-          .select('category_id')
-          .eq('id', event.id)
-          .single();
-      final categoryId = own['category_id'];
 
       final similar = await _similarEvents(event, categoryId);
       final typical = await _typicalEvent(categoryId);
@@ -92,8 +106,26 @@ class RecommendationsService {
         RecommendationsError.notFound,
       );
     }
+    if (!user.isAdmin) {
+      throw const RecommendationsServiceException(
+        RecommendationsError.noAccess,
+      );
+    }
     try {
-      await _client
+      // Antes de escribir se comprueba que el bloque sea de un evento de la
+      // organización del usuario (AD-09).
+      final owned = await _client
+          .from('recommendation_blocks')
+          .select('id, recommendations!inner(events!inner(organization_id))')
+          .eq('id', id)
+          .eq('recommendations.events.organization_id', user.organizationId)
+          .maybeSingle();
+      if (owned == null) {
+        throw const RecommendationsServiceException(
+          RecommendationsError.notFound,
+        );
+      }
+      final updated = await _client
           .from('recommendation_blocks')
           .update({
             'decision': EventCodes.decisionValue(block.decision),
@@ -103,14 +135,26 @@ class RecommendationsService {
             'decided_by': user.id,
             'decided_at': DateTime.now().toUtc().toIso8601String(),
           })
-          .eq('id', id);
+          .eq('id', id)
+          .select('id');
+      if (updated.isEmpty) {
+        throw const RecommendationsServiceException(
+          RecommendationsError.notFound,
+        );
+      }
     } catch (e) {
       throw _translate(e);
     }
   }
 
   RecommendationSuggestions _fromExisting(Map<String, dynamic> row) {
-    final recommendation = EventRecommendation.fromMap(row);
+    final loaded = EventRecommendation.fromMap(row);
+    // Postgres no garantiza el orden de las filas tras un update: se
+    // ordenan por tipo para que los bloques salgan siempre igual.
+    final recommendation = loaded.copyWith(
+      blocks: [...loaded.blocks]
+        ..sort((a, b) => a.type.index.compareTo(b.type.index)),
+    );
     final origins = [
       for (final block in EventCodes.rows(row['recommendation_blocks']))
         ...EventCodes.rows(block['block_origins']),
@@ -273,6 +317,21 @@ class RecommendationsService {
         .single();
     final recommendationId = recommendation['id'] as String;
 
+    try {
+      return await _saveBlocks(recommendationId, drafts);
+    } catch (_) {
+      // Si fallan los bloques o los orígenes, se borra la recomendación
+      // (sus bloques se van en cascada) para no dejarla a medias: así el
+      // reintento la arma completa de nuevo.
+      await _client.from('recommendations').delete().eq('id', recommendationId);
+      rethrow;
+    }
+  }
+
+  Future<RecommendationSuggestions> _saveBlocks(
+    String recommendationId,
+    List<_BlockDraft> drafts,
+  ) async {
     final blocks = await _client
         .from('recommendation_blocks')
         .insert([

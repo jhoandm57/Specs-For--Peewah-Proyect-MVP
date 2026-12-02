@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:app/data/mock_events.dart';
 import 'package:app/models/auth_user.dart';
 import 'package:app/models/event.dart';
@@ -17,6 +19,10 @@ class FakeRecommendationsService implements RecommendationsService {
   /// Si es verdadero, `saveDecision` falla como sin conexión.
   bool failSave;
 
+  /// Si se entrega, `saveDecision` espera a que se complete: sirve para
+  /// probar lo que pasa mientras una decisión se está guardando.
+  Completer<void>? saveGate;
+
   int generateCalls = 0;
 
   /// Valor de `regenerate` de cada llamada a `generate`, en orden.
@@ -32,11 +38,17 @@ class FakeRecommendationsService implements RecommendationsService {
 
   @override
   Future<RecommendationSuggestions> generate(
-    Event event, {
+    Event event,
+    AuthUser user, {
     bool regenerate = false,
   }) async {
     generateCalls++;
     regenerateFlags.add(regenerate);
+    if (!user.isAdmin) {
+      throw const RecommendationsServiceException(
+        RecommendationsError.noAccess,
+      );
+    }
     if (failLoad) {
       throw const RecommendationsServiceException(RecommendationsError.network);
     }
@@ -86,6 +98,7 @@ class FakeRecommendationsService implements RecommendationsService {
 
   @override
   Future<void> saveDecision(RecommendationBlock block, AuthUser user) async {
+    if (saveGate != null) await saveGate!.future;
     if (failSave) {
       throw const RecommendationsServiceException(RecommendationsError.network);
     }

@@ -113,6 +113,7 @@ class _EventsScreenState extends State<EventsScreen> {
           event: event,
           user: widget.user,
           service: _service,
+          recommendationsService: widget.recommendationsService,
           // La lista baja por el constructor, por si se usa el evento como
           // base. Va como copia de solo lectura: solo esta Screen la cambia.
           events: List.unmodifiable(_events),

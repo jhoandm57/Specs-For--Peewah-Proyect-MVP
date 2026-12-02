@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import '../../helpers/fake_recommendations_service.dart';
@@ -13,7 +15,7 @@ Event _draft(EventCategory category, EventModality modality) {
     modality: modality,
     attendees: '150',
     date: DateTime(2027, 3, 1),
-  );
+  ).copyWith(status: EventStatus.enConfiguracion);
 }
 
 Future<void> _tapKey(WidgetTester tester, String key) async {
@@ -96,7 +98,7 @@ void main() {
     expect(service.saved.last.id, 'block-cronograma');
   });
 
-  testWidgets('Si no se puede guardar la decisión, el bloque no cambia', (
+  testWidgets('CA-11: si no se puede guardar la decisión, el bloque no cambia', (
     tester,
   ) async {
     await tester.pumpWidget(screen(FakeRecommendationsService(failSave: true)));
@@ -107,6 +109,41 @@ void main() {
     expect(find.byKey(const Key('save_decision_error')), findsOneWidget);
     await _tapKey(tester, 'recommendation_next_button');
     expect(find.text('Decide qué haces con los tres bloques'), findsOneWidget);
+  });
+
+  testWidgets('A4: cambiar la decisión de un bloque guarda la última', (
+    tester,
+  ) async {
+    final service = FakeRecommendationsService();
+    await tester.pumpWidget(screen(service));
+    await tester.pumpAndSettle();
+
+    await _tapKey(tester, 'accept_formulario');
+    await _tapKey(tester, 'reject_formulario');
+
+    expect(service.saved, hasLength(2));
+    expect(service.saved.last.id, 'block-formulario');
+    expect(service.saved.last.decision, RecommendationDecision.rechazado);
+  });
+
+  testWidgets('Mientras se guarda una decisión no se decide otra ni se avanza', (
+    tester,
+  ) async {
+    final service = FakeRecommendationsService()..saveGate = Completer<void>();
+    await tester.pumpWidget(screen(service));
+    await tester.pumpAndSettle();
+
+    await _tapKey(tester, 'accept_formulario');
+    await _tapKey(tester, 'reject_cronograma');
+    await _tapKey(tester, 'recommendation_next_button');
+
+    expect(find.text('Espera a que se guarde la decisión'), findsOneWidget);
+
+    service.saveGate!.complete();
+    await tester.pumpAndSettle();
+    // El segundo toque se ignoró: solo se guardó la primera decisión.
+    expect(service.saved, hasLength(1));
+    expect(service.saved.single.id, 'block-formulario');
   });
 
   testWidgets('CA-8: sin conexión muestra el error y deja reintentar', (
@@ -126,7 +163,7 @@ void main() {
     expect(service.generateCalls, 2);
   });
 
-  testWidgets('Estado vacío: avisa y deja los tres bloques en blanco', (
+  testWidgets('CA-9: estado vacío, avisa y deja los tres bloques en blanco', (
     tester,
   ) async {
     final service = FakeRecommendationsService(empty: true);
@@ -147,7 +184,7 @@ void main() {
     expect(service.saved.single.finalItems, ['Nombre (obligatorio)']);
   });
 
-  testWidgets('Si cambió el tipo o la modalidad, pide regenerar las sugerencias', (
+  testWidgets('CA-10: si cambió el tipo o la modalidad, pide regenerar las sugerencias', (
     tester,
   ) async {
     final service = FakeRecommendationsService();

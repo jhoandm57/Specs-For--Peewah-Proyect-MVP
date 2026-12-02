@@ -64,6 +64,11 @@ class _NewEventScreenState extends State<NewEventScreen> {
   String? _saveError;
   Event? _createdEvent;
 
+  // Verdadero desde que se cambia el tipo o la modalidad de un evento ya
+  // guardado hasta que el paso 2 logra armar las sugerencias nuevas. Si ese
+  // paso falla y la persona vuelve, la bandera sigue puesta.
+  bool _regeneratePending = false;
+
   List<Event> get _availableEvents {
     return widget.events
         .where((event) => event.organizationId == widget.user.organizationId)
@@ -115,16 +120,21 @@ class _NewEventScreenState extends State<NewEventScreen> {
 
   Future<void> _pickDate() async {
     final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    // Al editar un evento que ya pasó, el primer día del selector es su
+    // fecha: si fuera hoy, el selector fallaría con una fecha inicial previa.
+    final first = _date != null && _date!.isBefore(today) ? _date! : today;
     final picked = await showDatePicker(
       context: context,
       initialDate: _date ?? now.add(const Duration(days: 30)),
-      firstDate: DateTime(now.year, now.month, now.day),
+      firstDate: first,
       lastDate: DateTime(now.year + 5, 12, 31),
       helpText: 'Selecciona la fecha del evento',
       cancelText: 'Cancelar',
       confirmText: 'Aceptar',
     );
 
+    if (!mounted) return;
     if (picked != null) {
       setState(() => _date = picked);
     }
@@ -161,7 +171,7 @@ class _NewEventScreenState extends State<NewEventScreen> {
     // para poder corregir otros datos de un evento que ya pasó.
     final today = DateUtils.dateOnly(DateTime.now());
     if (widget.eventToEdit == null && _date!.isBefore(today)) {
-      return 'La fecha del evento debe ser futura';
+      return 'La fecha no puede ser anterior a hoy';
     }
     return null;
   }
@@ -211,13 +221,15 @@ class _NewEventScreenState extends State<NewEventScreen> {
       final created = _createdEvent;
       // Si cambió el tipo o la modalidad, las sugerencias guardadas ya no
       // corresponden al evento y el paso 2 las arma de nuevo.
-      final regenerate =
-          created != null &&
+      if (created != null &&
           (created.category != draft.category ||
-              created.modality != draft.modality);
+              created.modality != draft.modality)) {
+        _regeneratePending = true;
+      }
       final saved = created == null
           ? await _service.createEvent(widget.user, draft)
           : await _service.updateEvent(
+              widget.user,
               created.copyWith(
                 name: draft.name,
                 category: draft.category,
@@ -234,10 +246,24 @@ class _NewEventScreenState extends State<NewEventScreen> {
         _createdEvent = saved;
         _isSaving = false;
       });
-      _goToRecommendations(saved, regenerate: regenerate);
-    } catch (_) {
+      _goToRecommendations(saved, regenerate: _regeneratePending);
+    } on EventsServiceException catch (e) {
       if (!mounted) return;
       // Los datos escritos se conservan para poder reintentar.
+      setState(() {
+        _isSaving = false;
+        _saveError = switch (e.error) {
+          EventsError.noAccess =>
+            'Solo un administrador puede configurar eventos.',
+          EventsError.notFound =>
+            'No se encontró el tipo de evento o el evento ya no existe',
+          EventsError.network => 'No se pudo guardar. Revisa tu conexión',
+          EventsError.unknown =>
+            'No se pudo guardar el evento. Revisa los datos e inténtalo de nuevo',
+        };
+      });
+    } catch (_) {
+      if (!mounted) return;
       setState(() {
         _isSaving = false;
         _saveError = 'No se pudo guardar. Revisa tu conexión';
@@ -256,6 +282,7 @@ class _NewEventScreenState extends State<NewEventScreen> {
           history: widget.events,
           service: widget.recommendationsService,
           regenerate: regenerate,
+          onGenerated: () => _regeneratePending = false,
           onEventCreated: widget.onEventCreated,
         ),
       ),

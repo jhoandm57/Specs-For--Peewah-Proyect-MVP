@@ -117,8 +117,8 @@ class RecommendationPage extends StatelessWidget {
                       key: const Key('typical_configuration_notice'),
                       text:
                           'Tu organización no tiene eventos similares; esta es '
-                          'la configuración típica de un '
-                          '${categoryLabel.toLowerCase()}.',
+                          'la configuración típica de la categoría '
+                          '$categoryLabel.',
                     ),
                     const SizedBox(height: 16),
                   ],
