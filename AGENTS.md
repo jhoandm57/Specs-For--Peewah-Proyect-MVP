@@ -62,7 +62,7 @@ Si un cambio contradice uno de estos documentos, dilo antes de hacerlo; no lo ca
 
 ## Base de datos
 
-- El modelo de datos está en docs/modelo.pdf. Es la fuente
+- El modelo de datos está en docs/modelo.md. Es la fuente
   de verdad de las tablas, las columnas y las relaciones.
 - Las tablas se crean con migraciones del CLI de Supabase,
   en supabase/migrations/. Nunca se editan a mano en el
