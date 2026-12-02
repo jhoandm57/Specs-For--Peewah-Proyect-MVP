@@ -5,6 +5,7 @@ import '../models/auth_user.dart';
 import '../models/event.dart';
 import '../utils/date_formatters.dart';
 import '../components/empty_state.dart';
+import '../components/member_avatar.dart';
 import '../components/event_card.dart';
 import '../components/status_badge.dart';
 import '../components/primary_button.dart';
@@ -24,6 +25,7 @@ class EventsPage extends StatelessWidget {
   final VoidCallback onNewEvent;
   final VoidCallback onLogout;
   final VoidCallback? onOpenGallery;
+  final String? avatarUrl;
 
   const EventsPage({
     super.key,
@@ -39,6 +41,7 @@ class EventsPage extends StatelessWidget {
     required this.onNewEvent,
     required this.onLogout,
     this.onOpenGallery,
+    this.avatarUrl,
   });
 
   @override
@@ -54,6 +57,7 @@ class EventsPage extends StatelessWidget {
               children: [
                 _SessionCard(
                   user: user,
+                  avatarUrl: avatarUrl,
                   onLogout: onLogout,
                   onOpenGallery: onOpenGallery,
                 ),
@@ -151,11 +155,13 @@ class EventsPage extends StatelessWidget {
 
 class _SessionCard extends StatelessWidget {
   final AuthUser user;
+  final String? avatarUrl;
   final VoidCallback onLogout;
   final VoidCallback? onOpenGallery;
 
   const _SessionCard({
     required this.user,
+    required this.avatarUrl,
     required this.onLogout,
     this.onOpenGallery,
   });
@@ -170,15 +176,7 @@ class _SessionCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              const CircleAvatar(
-                radius: 24,
-                backgroundColor: AppColors.gray100,
-                child: Icon(
-                  Icons.person_rounded,
-                  color: AppColors.black,
-                  size: 24,
-                ),
-              ),
+              MemberAvatar(name: user.name, imageUrl: avatarUrl, size: 48),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(

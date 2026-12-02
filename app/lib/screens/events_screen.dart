@@ -7,6 +7,7 @@ import '../models/event.dart';
 import '../pages/events_page.dart';
 import '../services/auth_service.dart';
 import '../services/events_service.dart';
+import '../services/profile_service.dart';
 import '../services/recommendations_service.dart';
 import '../services/suggested_dates_service.dart';
 import 'event_detail_screen.dart';
@@ -42,11 +43,29 @@ class _EventsScreenState extends State<EventsScreen> {
   List<Event> _events = [];
   bool _isLoading = true;
   String? _errorMessage;
+  late String? _avatarPath = widget.user.avatarPath;
+
+  String? get _avatarUrl {
+    final path = _avatarPath;
+    if (path == null || path.isEmpty) return null;
+    return ProfileService().avatarUrl(widget.user.copyWith(avatarPath: path));
+  }
 
   @override
   void initState() {
     super.initState();
     _loadEvents();
+  }
+
+  Future<void> _openProfile() async {
+    await Navigator.of(context).pushNamed('/perfil', arguments: widget.user);
+    try {
+      final user = await AuthService().currentUser();
+      if (!mounted || user == null) return;
+      setState(() => _avatarPath = user.avatarPath);
+    } catch (_) {
+      return;
+    }
   }
 
   Future<void> _loadEvents() async {
@@ -197,9 +216,7 @@ class _EventsScreenState extends State<EventsScreen> {
             key: const Key('open_profile_button'),
             icon: const Icon(Icons.account_circle_outlined),
             tooltip: 'Mi perfil',
-            onPressed: () => Navigator.of(
-              context,
-            ).pushNamed('/perfil', arguments: widget.user),
+            onPressed: _openProfile,
           ),
           IconButton(
             key: const Key('open_gallery_button'),
@@ -225,6 +242,7 @@ class _EventsScreenState extends State<EventsScreen> {
         onNewEvent: _openNewEvent,
         onLogout: _confirmLogout,
         onOpenGallery: () => Navigator.of(context).pushNamed('/galeria'),
+        avatarUrl: _avatarUrl,
       ),
       bottomNavigationBar: widget.user.isAdmin
           ? SafeArea(
