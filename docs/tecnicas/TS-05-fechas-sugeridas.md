@@ -1,10 +1,10 @@
 ---
 id: TS-05
 titulo: Fechas sugeridas
-version: 0.1.0
+version: 0.2.0
 fecha: 2026-12-02
-estado: borrador
-funcional: F-05 0.2.1
+estado: implementada
+funcional: F-05 0.2.2
 ---
 
 # TS-05 · Fechas sugeridas
@@ -37,10 +37,12 @@ El paso 3 del asistente deja de usar `suggestDates` y el `history` en memoria. U
 - `lib/screens/temporality_screen.dart` · **cambia** · Screen. Recibe `SuggestedDatesService? service` (si no llega, usa el real) y `EventsService? eventsService`, que solo pasa al paso de confirmación. Salen `history`, `delay` y `simulatedNow`. Carga con `suggest` y guarda cada decisión con `saveDecision`. (T-24)
 - `lib/pages/temporality_page.dart` · **cambia** · Page. Recibe `errorMessage`, `saveError`, `noSuggestions` y `onRetry` y los dibuja. El aviso pasa a "Fechas basadas en la curva típica de la categoría <tipo>". (T-24)
 - `lib/screens/recommendation_screen.dart` · **cambia (solo cableado)** · deja de pasar `history` a `TemporalityScreen`. No cambia nada de F-04. Hay que avisarle a Juan. (T-24)
+- `lib/screens/events_screen.dart`, `lib/screens/event_detail_screen.dart`, `lib/screens/new_event_screen.dart` y `lib/screens/recommendation_screen.dart` · **cambian (solo cableado)** · reciben un `SuggestedDatesService?` opcional y lo pasan hasta el paso 3, igual que `recommendationsService`. `RecommendationScreen` también recibe el `EventsService?` de `NewEventScreen` para la confirmación (TS-06). Así las pruebas del flujo completo usan servicios falsos. (T-24)
 - `lib/data/mock_recommendations.dart` · **se borra**: ya solo tenía `suggestDates`. (T-24)
 - `docs/specs/F-05-fechas-sugeridas.md` · **cambia** · A1 y CA-5 dicen "de la categoría <tipo>". Versión 0.2.1. (T-24)
 - `test/helpers/fake_suggested_dates_service.dart` · **nueva** · servicio falso en memoria, como `fake_recommendations_service.dart`. (T-25)
 - `test/features/events/temporality_and_confirmation_test.dart` · **cambia** · las pruebas de F-05 usan el servicio falso y el texto nuevo. (T-25)
+- `test/features/events/recommendation_test.dart` y `test/features/events/crud_events_flow_test.dart` · **cambian** · pasan el servicio de fechas falso, porque llegan hasta el paso 3. (T-25)
 
 ## Estado
 
@@ -84,9 +86,10 @@ El paso 3 del asistente deja de usar `suggestDates` y el `history` en memoria. U
 ## Preguntas abiertas
 
 - F-05 habla de la "curva de inscripciones", pero el seed no tiene fechas de inscripción realistas. Por ahora se reutilizan las fechas decididas del evento similar más reciente. Calcular la apertura desde la curva real necesita fechas de inscripción de verdad en el seed.
-- Un evento para hoy deja la apertura en 0 días, y F-05 pide que la apertura sea anterior al evento. F-03 deja escoger hoy. ¿Se prohíbe hoy en F-03 o se acepta abrir el mismo día?
+- Del estándar de código quedan pendientes, porque tocan F-03 y F-04 o todo el asistente (se habla con Juan antes de cambiarlos): `onEventCreated` es `ValueChanged<Event>` en todas las pantallas del asistente, el asistente abre sus pasos con `MaterialPageRoute` y no con rutas nombradas, y ningún modelo del proyecto tiene `toMap`.
 - ¿Cuántos recordatorios como máximo? (viene de F-05). Por ahora, los que tenga la fuente.
 
 ## Historial
 
+- 0.2.0 · 2026-12-02 · Tras la crítica: no se avanza con fechas pendientes ("Decide qué haces con la apertura y cada recordatorio"); un evento para hoy abre hoy mismo; si la persona acerca la fecha del evento, la apertura pendiente se reajusta a hoy al volver al paso 3; "Salir sin guardar" también en el paso 3 (llama a `EventsService.discardEvent`, TS-06); aviso "Escribe un número de días"; el cálculo de días sale a `SuggestedDatesService.planDates` (con sus pruebas); la fuente se filtra por la organización del usuario; imports `package:` y `void Function()` en `temporality_page.dart`.
 - 0.1.0 · 2026-12-02 · Primera versión.

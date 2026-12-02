@@ -1,8 +1,8 @@
 ---
 id: F-05
 titulo: Revisar las fechas sugeridas
-version: 0.2.0
-fecha: 2026-11-06
+version: 0.2.2
+fecha: 2026-12-02
 estado: implementada
 autores: [Juan Felipe Castro Reyes]
 requisitos: [RF-11, RF-12, RF-13, RNF-03]
@@ -25,14 +25,14 @@ En el paso 3, el administrador recibe la fecha sugerida para abrir inscripciones
 
 ## Flujos alternos
 
-- **A1 · Sin historial suficiente:** el sistema usa la curva típica de la categoría y avisa "Fechas basadas en la curva típica de un <tipo>".
+- **A1 · Sin historial suficiente:** el sistema usa la curva típica de la categoría y avisa "Fechas basadas en la curva típica de la categoría <tipo>".
 - **A2 · Editar una fecha:** el administrador cambia los días antes del evento y el sistema actualiza la fecha mostrada.
 - **A3 · Rechazar un recordatorio:** el recordatorio se quita de la programación.
 - **A4 · La apertura ya pasó:** si la fecha sugerida de apertura es anterior a hoy, el sistema sugiere abrir hoy y lo avisa.
 
 ## Reglas
 
-- La apertura de inscripciones es anterior a la fecha del evento y no anterior a hoy.
+- La apertura de inscripciones es anterior a la fecha del evento y no anterior a hoy. Si el evento es hoy, la apertura es hoy mismo.
 - Cada recordatorio cae entre la apertura de inscripciones y la fecha del evento.
 - Si el administrador rechaza la apertura sugerida, escribe a mano cuántos días antes del evento abrir; no se avanza sin una apertura.
 - Se conserva lo sugerido y, aparte, lo que el administrador cambió.
@@ -57,7 +57,7 @@ En el paso 3, el administrador recibe la fecha sugerida para abrir inscripciones
 - **CA-2** Dado el paso 3, cuando se muestran los recordatorios, entonces cada uno dice cuántos días antes del evento es y su fecha.
 - **CA-3** Dado un recordatorio sugerido, cuando el administrador lo edita a un día posterior a la fecha del evento, entonces ve "El recordatorio debe ser antes del evento" y no se guarda.
 - **CA-4** Dado un recordatorio sugerido, cuando el administrador elige "Rechazar", entonces ya no aparece en la programación.
-- **CA-5** Dado que no hay eventos similares, cuando se abre el paso 3, entonces el administrador ve "Fechas basadas en la curva típica de un <tipo>".
+- **CA-5** Dado que no hay eventos similares, cuando se abre el paso 3, entonces el administrador ve "Fechas basadas en la curva típica de la categoría <tipo>".
 - **CA-6** Dado que la apertura sugerida cae antes de hoy, cuando se abre el paso 3, entonces la apertura sugerida es hoy y el administrador ve el aviso.
 - **CA-7** Dado que el administrador rechaza la apertura sugerida, cuando intenta avanzar sin escribir otra, entonces ve "Escribe cuándo abrir las inscripciones" y sigue en el paso 3.
 - **CA-8** Dado que no hay conexión, cuando se abre el paso 3, entonces el administrador ve "No se pudieron calcular las fechas" y puede reintentar.
@@ -73,5 +73,7 @@ En el paso 3, el administrador recibe la fecha sugerida para abrir inscripciones
 
 ## Historial
 
+- 0.2.2 · 2026-12-02 · Tras la crítica: si el evento es hoy, la apertura es hoy mismo (F-03 deja escoger hoy y antes el paso 3 quedaba bloqueado).
+- 0.2.1 · 2026-12-02 · El aviso de curva típica dice "de la categoría <tipo>" para no fallar con el género ("de un feria"), como en F-04.
 - 0.2.0 · 2026-11-06 · Tras la crítica: la apertura sugerida ahora sí se puede rechazar, como pide RF-13, y se escribe a mano (CA-7).
 - 0.1.0 · 2026-11-06 · Primera versión.

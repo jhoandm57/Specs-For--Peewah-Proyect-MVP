@@ -9,6 +9,7 @@ import 'package:app/screens/gallery_screen.dart';
 import 'package:app/screens/login_screen.dart';
 import 'package:app/screens/profile_screen.dart';
 import 'package:app/screens/register_screen.dart';
+import 'package:app/screens/reminders_screen.dart';
 import 'package:app/screens/start_screen.dart';
 import 'package:app/theme/app_theme.dart';
 
@@ -59,6 +60,15 @@ class PeewahApp extends StatelessWidget {
         '/perfil': (context) => ProfileScreen(
           user: ModalRoute.of(context)!.settings.arguments as AuthUser,
         ),
+        '/recordatorios': (context) {
+          final args =
+              ModalRoute.of(context)!.settings.arguments as RemindersArgs;
+          return RemindersScreen(
+            user: args.user,
+            event: args.event,
+            service: args.service,
+          );
+        },
         '/galeria': (context) => const GalleryScreen(),
         '/vista-previa/tarjeta': (_) => const EventCardPreview(),
       },

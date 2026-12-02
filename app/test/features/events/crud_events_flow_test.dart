@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import '../../helpers/fake_events_service.dart';
 import '../../helpers/fake_recommendations_service.dart';
+import '../../helpers/fake_suggested_dates_service.dart';
 import '../../helpers/test_users.dart';
 import 'package:app/data/mock_events.dart';
 import 'package:app/models/event.dart';
@@ -44,6 +45,7 @@ void main() {
             user: mockAdminUser,
             service: FakeEventsService(mockEvents),
             recommendationsService: FakeRecommendationsService(),
+            suggestedDatesService: FakeSuggestedDatesService(),
           ),
         ),
       );
@@ -117,6 +119,21 @@ void main() {
       await tester.tap(nextRecButton);
       await tester.pumpAndSettle(const Duration(seconds: 1));
 
+      // Paso 3: decide la apertura y los tres recordatorios; sin eso no se
+      // avanza (F-06: solo se confirma con los tres pasos completos).
+      for (final key in [
+        'accept_apertura',
+        'accept_recordatorio_0',
+        'accept_recordatorio_1',
+        'accept_recordatorio_2',
+      ]) {
+        final accept = find.byKey(Key(key));
+        await tester.ensureVisible(accept);
+        await tester.pumpAndSettle();
+        await tester.tap(accept);
+        await tester.pumpAndSettle();
+      }
+
       // Siguiente -> Confirmación
       final nextTempButton = find.byKey(const Key('temporality_next_button'));
       await tester.ensureVisible(nextTempButton);
@@ -155,6 +172,7 @@ void main() {
             user: mockAdminUser,
             service: FakeEventsService(mockEvents),
             recommendationsService: FakeRecommendationsService(),
+            suggestedDatesService: FakeSuggestedDatesService(),
           ),
         ),
       );
@@ -221,6 +239,7 @@ void main() {
             user: mockAdminUser,
             service: FakeEventsService(mockEvents),
             recommendationsService: FakeRecommendationsService(),
+            suggestedDatesService: FakeSuggestedDatesService(),
           ),
         ),
       );
@@ -271,6 +290,7 @@ void main() {
             user: mockAdminUser,
             service: FakeEventsService(mockEvents),
             recommendationsService: FakeRecommendationsService(),
+            suggestedDatesService: FakeSuggestedDatesService(),
           ),
         ),
       );

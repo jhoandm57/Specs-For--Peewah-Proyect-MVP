@@ -1,10 +1,10 @@
 ---
 id: TS-08
 titulo: Enviar recordatorios por correo
-version: 0.1.0
+version: 0.2.0
 fecha: 2026-12-02
-estado: borrador
-funcional: F-08 0.3.0
+estado: implementada
+funcional: F-08 0.3.1
 ---
 
 # TS-08 · Enviar recordatorios por correo
@@ -21,12 +21,12 @@ Desde el detalle de un evento configurado, el botón "Recordatorios" abre `Remin
 
 ## Piezas
 
-- `pubspec.yaml` · **cambia** · `emailjs: ^4.0.0` con `flutter pub add emailjs`. Es el paquete oficial de EmailJS, el que permite la spine. (T-30)
+- `pubspec.yaml` · **cambia** · `emailjs: ^4.0.0` (escrito a mano en el `pubspec.yaml`; `flutter analyze` lo descarga). Es el paquete oficial de EmailJS, el que permite la spine. Trae `shared_preferences`, que es nativo: después de agregarlo hay que detener la app y volver a correrla. (T-30)
 - `app/env.example.json` · **cambia** · las tres llaves de EmailJS con valores de ejemplo. (T-30)
 - `lib/services/email_service.dart` · **nueva** · servicio. Única pieza que habla con EmailJS (AD-02). (T-30)
   - `sendReminder({required String toEmail, required String toName, required Event event}) → Future<bool>`: llama a `emailjs.send` con las llaves de `String.fromEnvironment` y devuelve si salió. No reintenta (F-08 A2).
   - `isConfigured → bool`: falso si falta alguna llave.
-- `lib/models/reminder.dart` · **nueva** · modelo. `Reminder`: `suggestedDateId`, `daysBefore`, `scheduledDate`, `status` (`ReminderStatus.pendiente`, `enviado`, `sinDestinatarios`), `emailsSent`, `emailsFailed`, `sentAt`, con `fromMap`, `copyWith` y `isDue(DateTime today)`. (T-31)
+- `lib/models/reminder.dart` · **nueva** · modelo. `Reminder`: `suggestedDateId`, `daysBefore`, `scheduledDate`, `status` (`ReminderStatus.pendiente`, `enviado`, `sinDestinatarios`, `interrumpido`), `emailsSent`, `emailsFailed`, `sentAt`, con `fromMap`, `copyWith` y `isDue(DateTime today)`. `interrumpido` es una reserva que quedó en `pending` (ver *Preguntas abiertas*): se muestra "Envío interrumpido" sin botón. (T-31)
 - `lib/services/reminders_service.dart` · **nueva** · servicio. (T-31)
   - `fetchReminders(AuthUser user, Event event) → Future<List<Reminder>>`: lee las `suggested_dates` de tipo `reminder` y no rechazadas de la recomendación del evento, con su `reminder_sends`, solo si el evento es de la organización del usuario y está `configured` (AD-09). La fecha programada es `fecha del evento − final_days_before`. Ordenados por fecha.
   - `send(AuthUser user, Event event, Reminder reminder) → Future<Reminder>`:
@@ -36,11 +36,12 @@ Desde el detalle de un evento configurado, el botón "Recordatorios" abre `Remin
     4. Por cada inscrito llama a `EmailService.sendReminder` y cuenta enviados y fallidos. Un correo que falla no detiene a los demás (A2).
     5. Si salió al menos uno, actualiza a `sent` con `emails_sent`, `emails_failed` y `sent_at`. Si no salió ninguno, borra la reserva para que el recordatorio siga pendiente y lanza `sendFailed`.
   - Los errores salen como `RemindersServiceException` con `noAccess`, `notFound`, `notDue`, `alreadySent`, `sendFailed`, `notConfigured`, `network` y `unknown`.
-- `lib/components/reminder_card.dart` · **nueva** · componente `StatelessWidget`. Recibe el `Reminder`, `today`, `canSend`, `isSending` y `onSend: Function()`, y dibuja la fecha, los días antes y el estado. (T-32)
+- `lib/components/reminder_card.dart` · **nueva** · componente `StatelessWidget`. Recibe el `Reminder`, `today`, `canSend`, `isSending`, `busy` (hay un envío en curso) y `onSend: Function()`, y dibuja la fecha, los días antes y el estado. (T-32)
 - `lib/pages/reminders_page.dart` · **nueva** · Page. Recibe la lista, la carga, el error, el recordatorio que se está enviando, si el usuario es administrador y `onSend(Reminder)`, `onRetry()`. (T-32)
 - `lib/screens/reminders_screen.dart` · **nueva** · Screen. Recibe `AuthUser`, `Event` y `RemindersService? service`. Dueña de la lista, de la carga y del envío. (T-32)
 - `lib/main.dart` · **cambia** · ruta `/recordatorios` con `arguments` de tipo `RemindersArgs(user, event)`. (T-32)
-- `lib/pages/event_detail_page.dart` · **cambia** · botón "Recordatorios" en la sección "Fechas de comunicación y recordatorios", solo si el evento está configurado. Abre la ruta con `Navigator.pushNamed`. Es el único cambio en F-07. (T-32)
+- `lib/pages/event_detail_page.dart` · **cambia** · botón "Recordatorios" en la sección "Fechas de comunicación y recordatorios", solo si el evento está configurado. Avisa con `onOpenReminders`. (T-32)
+- `lib/screens/event_detail_screen.dart` · **cambia** · `_openReminders()` abre `/recordatorios` con `Navigator.pushNamed`. Son los únicos cambios en F-07. (T-32)
 - `test/helpers/fake_reminders_service.dart` · **nueva** · servicio falso en memoria. (T-33)
 - `test/features/events/reminders_test.dart` · **nueva** · pruebas de F-08. (T-33)
 
@@ -95,4 +96,5 @@ Desde el detalle de un evento configurado, el botón "Recordatorios" abre `Remin
 
 ## Historial
 
+- 0.2.0 · 2026-12-02 · Tras la crítica: si falla algo antes de que salga cualquier correo, se borra la reserva y el recordatorio sigue pendiente; el filtro de rechazados sale a `RemindersService.remindersFromRow` (con prueba de CA-2); "1 enviado" / "1 fallido" en singular; `EventDetailScreen` y `RemindersArgs` aceptan un `RemindersService` opcional para las pruebas.
 - 0.1.0 · 2026-12-02 · Primera versión.
