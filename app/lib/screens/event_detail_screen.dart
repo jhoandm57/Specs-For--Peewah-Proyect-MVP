@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../services/auth_service.dart';
+import '../services/events_service.dart';
 import '../components/confirm_dialog.dart';
+import '../components/primary_button.dart';
 import '../models/auth_user.dart';
 import '../models/event.dart';
 import '../pages/event_detail_page.dart';
@@ -21,12 +23,14 @@ class EventDetailScreen extends StatefulWidget {
   final ValueChanged<Event>? onEventCreated;
   final ValueChanged<Event>? onEventUpdated;
   final ValueChanged<String>? onEventDeleted;
+  final EventsService? service;
 
   const EventDetailScreen({
     super.key,
     required this.event,
     required this.user,
     required this.events,
+    this.service,
     this.onEventCreated,
     this.onEventUpdated,
     this.onEventDeleted,
@@ -37,12 +41,47 @@ class EventDetailScreen extends StatefulWidget {
 }
 
 class _EventDetailScreenState extends State<EventDetailScreen> {
+  late final EventsService _service = widget.service ?? EventsService();
   late Event _currentEvent;
+  bool _isLoading = true;
+  bool _noAccess = false;
+  String? _errorMessage;
 
   @override
   void initState() {
     super.initState();
     _currentEvent = widget.event;
+    _loadEvent();
+  }
+
+  Future<void> _loadEvent() async {
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+    });
+    try {
+      final event = await _service.fetchEvent(widget.event.id, widget.user);
+      if (!mounted) return;
+      setState(() {
+        _currentEvent = event;
+        _isLoading = false;
+      });
+    } on EventsServiceException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _isLoading = false;
+        _noAccess = e.error == EventsError.noAccess;
+        if (e.error == EventsError.network || e.error == EventsError.unknown) {
+          _errorMessage = 'No se pudo cargar el evento';
+        }
+      });
+    }
+  }
+
+  void _showSaveError() {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('No se pudo guardar. Intenta de nuevo')),
+    );
   }
 
   Future<void> _confirmLogout() async {
@@ -94,7 +133,15 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
       ),
     );
 
-    if (updated != null && mounted) {
+    if (updated == null || !mounted) return;
+    try {
+      await _service.updateEvent(updated);
+    } catch (_) {
+      if (!mounted) return;
+      _showSaveError();
+      return;
+    }
+    if (mounted) {
       setState(() {
         _currentEvent = updated;
       });
@@ -121,7 +168,15 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
       cancelKey: const Key('cancel_delete_event_button'),
     );
 
-    if (confirmed == true && mounted) {
+    if (confirmed != true || !mounted) return;
+    try {
+      await _service.deleteEvent(_currentEvent.id);
+    } catch (_) {
+      if (!mounted) return;
+      _showSaveError();
+      return;
+    }
+    if (mounted) {
       widget.onEventDeleted?.call(_currentEvent.id);
       Navigator.of(context).pop();
       ScaffoldMessenger.of(context).showSnackBar(
@@ -136,7 +191,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
   @override
   Widget build(BuildContext context) {
     final hasAccess =
-        _currentEvent.organizationId == widget.user.organizationId;
+        !_noAccess && _currentEvent.organizationId == widget.user.organizationId;
 
     return Scaffold(
       appBar: AppBar(
@@ -164,7 +219,11 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
           const SizedBox(width: 6),
         ],
       ),
-      body: hasAccess
+      body: _isLoading
+          ? const _LoadingEvent()
+          : _errorMessage != null
+          ? _LoadError(message: _errorMessage!, onRetry: _loadEvent)
+          : hasAccess
           ? EventDetailPage(
               event: _currentEvent,
               user: widget.user,
@@ -208,6 +267,66 @@ class _AccessDenied extends StatelessWidget {
               'El evento pertenece a otra organización.',
               textAlign: TextAlign.center,
               style: TextStyle(color: Color(0xFF737373), fontSize: 13),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _LoadingEvent extends StatelessWidget {
+  const _LoadingEvent();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Center(
+      key: Key('event_loading_state'),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          CircularProgressIndicator(),
+          SizedBox(height: 14),
+          Text(
+            'Cargando el evento…',
+            style: TextStyle(color: Color(0xFF737373), fontSize: 13),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _LoadError extends StatelessWidget {
+  final String message;
+  final Function() onRetry;
+
+  const _LoadError({required this.message, required this.onRetry});
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      key: const Key('event_error_state'),
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              message,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                color: Color(0xFF000000),
+                fontSize: 17,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            const SizedBox(height: 14),
+            PrimaryButton(
+              buttonKey: const Key('retry_event_button'),
+              onPressed: onRetry,
+              icon: Icons.refresh_rounded,
+              label: 'Reintentar',
             ),
           ],
         ),

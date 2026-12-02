@@ -1,6 +1,6 @@
 # Avance de la implementación · Recomendador de Eventos para Peewah
 
-Actualizado: 2026-12-02 · Hechas: 11 de 14
+Actualizado: 2026-12-02 · Hechas: 14 de 14
 
 Lo escribe la skill `sdd-tecnicas` (tareas nuevas, `[ ]`) y lo marca la skill `sdd-implementar` (`[x]`). Una tarea se marca cuando pasa `flutter analyze` sin errores. La prueba a mano la haces tú: si falla, desmárcala y vuelve a pedirla.
 
@@ -52,7 +52,10 @@ Lo escribe la skill `sdd-tecnicas` (tareas nuevas, `[ ]`) y lo marca la skill `s
   - Hecha: 2026-12-02
   - Archivos: `lib/models/event.dart`, `lib/services/events_service.dart` (nuevo)
   - Notas: `suggested_content` y `final_content` se leen como arreglo JSON de textos (o un elemento por línea).
-- [ ] **T-11** `EventsScreen` y `EventsPage` cargan desde el servicio, con carga, vacío, error y reintentar; sale `mockEvents` · CA-1, CA-4, CA-7, CA-8 · depende de: T-10
+- [x] **T-11** `EventsScreen` y `EventsPage` cargan desde el servicio, con carga, vacío, error y reintentar; sale `mockEvents` · CA-1, CA-4, CA-7, CA-8 · depende de: T-10
+  - Hecha: 2026-12-02
+  - Archivos: `lib/screens/events_screen.dart`, `lib/pages/events_page.dart`
+  - Notas: Sale el aviso de datos simulados de la lista. Los eventos creados en el asistente siguen en memoria hasta F-03.
 
 ## TS-07 · Consultar, editar y eliminar un evento
 
@@ -60,5 +63,11 @@ Lo escribe la skill `sdd-tecnicas` (tareas nuevas, `[ ]`) y lo marca la skill `s
   - Hecha: 2026-12-02
   - Archivos: `lib/services/events_service.dart`
   - Notas: `updateEvent` busca el `category_id` por nombre de categoría.
-- [ ] **T-13** `EventDetailScreen` recarga el evento, y edita y elimina contra Supabase · CA-1, CA-2, CA-3, CA-4, CA-5 · depende de: T-11, T-12
-- [ ] **T-14** `AGENTS.md` y tests de eventos con un servicio falso · depende de: T-13
+- [x] **T-13** `EventDetailScreen` recarga el evento, y edita y elimina contra Supabase · CA-1, CA-2, CA-3, CA-4, CA-5 · depende de: T-11, T-12
+  - Hecha: 2026-12-02
+  - Archivos: `lib/screens/event_detail_screen.dart`
+  - Notas: Si el evento todavía no está en Supabase (creado en memoria), el detalle muestra el que llegó de la lista.
+- [x] **T-14** `AGENTS.md` y tests de eventos con un servicio falso · depende de: T-13
+  - Hecha: 2026-12-02
+  - Archivos: `AGENTS.md`, `test/helpers/fake_events_service.dart` (nuevo), `test/features/events/crud_events_flow_test.dart`
+  - Notas: Nada.

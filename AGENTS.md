@@ -36,10 +36,16 @@ inscripciones y los recordatorios.
 
 ## Estructura actual
 
-El prototipo Flutter se ejecuta desde app/ y comienza en app/lib/main.dart.
+La app Flutter se ejecuta desde app/ y comienza en app/lib/main.dart, que
+inicializa Supabase y registra las rutas nombradas.
 La interfaz se divide en screens/, pages/, components/ y theme/. Los modelos
-están en models/. Los datos simulados viven en data/ y la sesión con
-Supabase Auth en services/auth_service.dart. Las pruebas viven en app/test/.
+están en models/, con fromMap para leer las filas de Supabase. Los servicios
+de services/ son las únicas clases que hablan con Supabase: auth_service.dart
+(sesión), profile_service.dart (foto de perfil) y events_service.dart
+(eventos). En data/ quedan solo los datos simulados que aún usa el asistente
+de creación. Las migraciones están en app/supabase/migrations/.
+Las pruebas viven en app/test/; test/helpers/ trae usuarios de prueba y un
+servicio de eventos falso para probar sin conexión.
 
 Para ejecutar en web, desde app/: flutter run -d chrome.
 Para probar, desde app/: flutter test.

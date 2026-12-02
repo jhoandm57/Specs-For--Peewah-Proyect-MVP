@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import '../../helpers/fake_events_service.dart';
 import '../../helpers/test_users.dart';
 import 'package:app/data/mock_events.dart';
 import 'package:app/models/event.dart';
@@ -29,7 +30,7 @@ void main() {
     ]);
   });
 
-  group('Flujo en memoria: Crear, Editar y Eliminar eventos (F-02, F-07)', () {
+  group('Crear, editar y eliminar eventos con un servicio falso (F-02, F-07)', () {
     testWidgets('EventsScreen almacena la lista en su estado y refleja nuevo evento creado',
         (tester) async {
       tester.view.physicalSize = const Size(1200, 1000);
@@ -37,8 +38,11 @@ void main() {
       addTearDown(tester.view.resetPhysicalSize);
 
       await tester.pumpWidget(
-        const MaterialApp(
-          home: EventsScreen(user: mockAdminUser),
+        MaterialApp(
+          home: EventsScreen(
+            user: mockAdminUser,
+            service: FakeEventsService(mockEvents),
+          ),
         ),
       );
       await tester.pumpAndSettle();
@@ -144,8 +148,11 @@ void main() {
       addTearDown(tester.view.resetPhysicalSize);
 
       await tester.pumpWidget(
-        const MaterialApp(
-          home: EventsScreen(user: mockAdminUser),
+        MaterialApp(
+          home: EventsScreen(
+            user: mockAdminUser,
+            service: FakeEventsService(mockEvents),
+          ),
         ),
       );
       await tester.pumpAndSettle();
@@ -206,8 +213,11 @@ void main() {
       addTearDown(tester.view.resetPhysicalSize);
 
       await tester.pumpWidget(
-        const MaterialApp(
-          home: EventsScreen(user: mockAdminUser),
+        MaterialApp(
+          home: EventsScreen(
+            user: mockAdminUser,
+            service: FakeEventsService(mockEvents),
+          ),
         ),
       );
       await tester.pumpAndSettle();
@@ -252,8 +262,11 @@ void main() {
       addTearDown(tester.view.resetPhysicalSize);
 
       await tester.pumpWidget(
-        const MaterialApp(
-          home: EventsScreen(user: mockAdminUser),
+        MaterialApp(
+          home: EventsScreen(
+            user: mockAdminUser,
+            service: FakeEventsService(mockEvents),
+          ),
         ),
       );
       await tester.pumpAndSettle();
