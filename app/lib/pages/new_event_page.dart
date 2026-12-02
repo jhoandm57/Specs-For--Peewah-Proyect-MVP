@@ -451,17 +451,31 @@ class _DateField extends StatelessWidget {
         isEmpty: date == null,
         decoration: InputDecoration(
           labelText: 'Fecha del evento *',
+          // El label siempre queda arriba en el borde para que no se
+          // superponga con el texto de ayuda cuando no hay fecha.
+          floatingLabelBehavior: FloatingLabelBehavior.always,
+          // Texto de ayuda que se muestra solo mientras no hay fecha elegida.
+          hintText: 'Selecciona una fecha',
+          hintStyle: const TextStyle(
+            color: AppColors.gray400,
+            fontSize: 14,
+            fontWeight: FontWeight.w400,
+          ),
           prefixIcon: const Icon(Icons.calendar_today_outlined),
           errorText: errorText,
         ),
-        child: Text(
-          date == null ? 'Selecciona una fecha' : formatLongDate(date!),
-          style: TextStyle(
-            color: date == null ? AppColors.gray400 : AppColors.black,
-            fontSize: 14,
-            fontWeight: date == null ? FontWeight.w400 : FontWeight.w700,
-          ),
-        ),
+        // Sin fecha no se dibuja nada aqui (lo cubre el hintText);
+        // con fecha se muestra la fecha formateada.
+        child: date == null
+            ? null
+            : Text(
+                formatLongDate(date!),
+                style: const TextStyle(
+                  color: AppColors.black,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
       ),
     );
   }
