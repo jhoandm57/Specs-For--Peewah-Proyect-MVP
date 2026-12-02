@@ -7,6 +7,5 @@
 - [ ] Solo los servicios usan `Supabase.instance.client`. Las Screens llaman a los servicios.
 - [ ] Imports del proyecto con `package:`, ninguno relativo.
 - [ ] Código en inglés, textos de la interfaz en español.
-- [ ] Sin comentarios, salvo una línea `///` por clase pública.
 - [ ] Después de un `await`, `if (!mounted) return;` antes de usar `context` o `setState`.
 - [ ] `flutter analyze` sin errores.
