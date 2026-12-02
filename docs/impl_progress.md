@@ -1,6 +1,6 @@
 # Avance de la implementación · Recomendador de Eventos para Peewah
 
-Actualizado: 2026-12-02 · Hechas: 21 de 21
+Actualizado: 2026-12-02 · Hechas: 21 de 33
 
 Lo escribe la skill `sdd-tecnicas` (tareas nuevas, `[ ]`) y lo marca la skill `sdd-implementar` (`[x]`). Una tarea se marca cuando pasa `flutter analyze` sin errores. La prueba a mano la haces tú: si falla, desmárcala y vuelve a pedirla.
 
@@ -105,3 +105,24 @@ Lo escribe la skill `sdd-tecnicas` (tareas nuevas, `[ ]`) y lo marca la skill `s
   - Hecha: 2026-12-02
   - Archivos: test/features/events/recommendation_test.dart, test/helpers/fake_recommendations_service.dart (nuevo)
   - Notas: Nada.
+
+## TS-05 · Fechas sugeridas
+
+- [ ] **T-22** `SuggestedDate.id`, seed de fechas típicas y `SuggestedDatesService.suggest` con búsqueda de la fuente, curva típica, ajuste a hoy y guardado `pending` · CA-1, CA-2, CA-5, CA-6, CA-8 · depende de: T-18
+- [ ] **T-23** `SuggestedDatesService.saveDecision` · CA-3, CA-4, CA-7 · depende de: T-22
+- [ ] **T-24** `TemporalityScreen` y `TemporalityPage` cargan desde el servicio, con carga, vacío, error, reintento y aviso "de la categoría"; cada decisión se guarda y valida; sale `mock_recommendations.dart` y el `history` del paso 3 · CA-1 a CA-8 · depende de: T-23
+- [ ] **T-25** Pruebas de F-05 con un servicio falso · CA-1 a CA-8 · depende de: T-24
+
+## TS-06 · Confirmar y guardar el evento
+
+- [ ] **T-26** `EventsService.discardEvent`; "Salir sin guardar" borra el evento en configuración; atrás vuelve al paso 3 · CA-3, CA-4 · depende de: T-24
+- [ ] **T-27** `EventsService.completeDetails`, `EventTask.responsibleId` y campos para lo que falte en el resumen (opción A) · CA-1 · depende de: T-26
+- [ ] **T-28** `EventsService.confirmEvent`; "Confirmar evento" guarda filas y estado, con "Guardando evento…", error y reintento · CA-1, CA-2, CA-6 · depende de: T-27
+- [ ] **T-29** Pruebas de F-06 con el servicio de eventos falso · CA-1 a CA-4 y CA-6 (CA-5 a mano) · depende de: T-28
+
+## TS-08 · Enviar recordatorios por correo
+
+- [ ] **T-30** `flutter pub add emailjs`, llaves en `env.example.json` y `EmailService` · CA-1, CA-4 · depende de: ninguna
+- [ ] **T-31** `Reminder` y `RemindersService` con `fetchReminders` y `send` · CA-1 a CA-6 · depende de: T-30, T-28
+- [ ] **T-32** `RemindersScreen`, `RemindersPage`, `ReminderCard`, ruta `/recordatorios` y botón "Recordatorios" en el detalle · CA-1 a CA-7 · depende de: T-31
+- [ ] **T-33** Pruebas de F-08 con un servicio falso · CA-1 a CA-7 · depende de: T-32
