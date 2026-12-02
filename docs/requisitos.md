@@ -1,7 +1,7 @@
 ---
 documento: requisitos
 proyecto: Recomendador de Eventos para Peewah
-version: 0.3.0
+version: 0.4.0
 fecha: 2026-12-01
 estado: borrador
 basado_en: prd 0.2.0
@@ -18,6 +18,8 @@ basado_en: prd 0.2.0
 - **RF-03** El sistema debe permitir que el administrador registre las características iniciales del nuevo evento (nombre, tipo de evento, tamaño estimado, fecha y modalidad presencial, virtual o híbrida). *Debe*
 - **RF-04** El sistema debe permitir que el administrador confirme y guarde la configuración final del nuevo evento tras completar el flujo guiado. *Debe*
 - **RF-05** El sistema debe permitir que colaboradores y administradores consulten la configuración y las recomendaciones del evento una vez guardado. *Debe*
+- **RF-16** El sistema debe permitir que una organización nueva cree su cuenta desde la app, quedando quien se registra como su administrador. *Debe*
+- **RF-17** El sistema debe permitir que cada miembro suba una foto de perfil, la guarde en el almacenamiento de archivos y la vea en la app. *Debe*
 
 ### O-02 · Proporcionar sugerencias pertinentes de configuración operativa a partir del historial disponible
 
@@ -50,6 +52,7 @@ basado_en: prd 0.2.0
 
 ## Historial
 
+- 0.4.0 · 2026-12-01 · Nuevos RF-16 (registro de una organización nueva) y RF-17 (foto de perfil en Supabase Storage), que pide la rúbrica de la entrega final.
 - 0.3.0 · 2026-12-01 · Basados en el PRD 0.2.0, ya sin IA. RF-06 a RF-12 ya piden sugerir a partir de eventos similares o de la configuración típica de la categoría. RF-14 cambia de envío automático a envío bajo demanda: el administrador manda el recordatorio el día programado.
 - 0.2.0 · 2026-11-06 · RNF-06 pasa a RF-15 (es algo que el sistema hace, no una cualidad) y RNF-01 queda con dispositivos y anchos que se pueden probar, según el reporte de la crítica.
 - 0.1.1 · 2026-11-06 · Redacción de RF-06, RF-07, RF-08, RF-11 y RF-12 con "El sistema debe sugerir...", adición de opción de rechazo en RF-13, ajuste de RNF-05 (al menos 3 eventos con al menos 2 ediciones cada uno) y simplificación de RNF-06 registrando decisiones sin curva final.

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../services/auth_service.dart';
 import '../components/confirm_dialog.dart';
 import '../models/auth_user.dart';
 import '../models/event.dart';
@@ -54,9 +55,18 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
       confirmKey: const Key('confirm_logout_button'),
     );
 
-    if (shouldLogout == true && mounted) {
-      Navigator.of(context).pushNamedAndRemoveUntil('/', (route) => false);
+    if (shouldLogout != true) return;
+    try {
+      await AuthService().signOut();
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('No se pudo conectar. Revisa tu conexión')),
+      );
+      return;
     }
+    if (!mounted) return;
+    Navigator.of(context).pushNamedAndRemoveUntil('/login', (route) => false);
   }
 
   void _useAsBase() {

@@ -1,10 +1,10 @@
 ---
 documento: architectural_spine
 proyecto: Recomendador de Eventos para Peewah
-version: 0.3.0
+version: 0.4.0
 fecha: 2026-12-01
 estado: borrador
-basado_en: [prd 0.2.0, requisitos 0.3.0]
+basado_en: [prd 0.2.0, requisitos 0.4.0]
 ---
 
 # Architectural spine · Recomendador de Eventos para Peewah
@@ -13,12 +13,13 @@ basado_en: [prd 0.2.0, requisitos 0.3.0]
 
 Aplicación para la recomendación y configuración de eventos recurrentes en Peewah.
 Se ejecuta en plataformas móvil, escritorio y web construida sobre el framework Flutter.
-Utiliza Supabase (Auth y Postgres vía PostgREST) como backend sin servidor propio, y EmailJS para enviar los recordatorios por correo cuando el administrador lo pide. Las sugerencias las arma la capa de servicios a partir del historial de eventos guardado en la base de datos.
+Utiliza Supabase (Auth, Postgres vía PostgREST y Storage) como backend sin servidor propio, y EmailJS para enviar los recordatorios por correo cuando el administrador lo pide. Las sugerencias las arma la capa de servicios a partir del historial de eventos guardado en la base de datos.
 
 ## Stack
 
 - **Framework y lenguaje:** Flutter 3.x y Dart 3.x.
 - **Cliente backend:** `supabase_flutter`.
+- **Imágenes del dispositivo:** `image_picker`, para elegir la foto de perfil de la galería (RF-17).
 - **Correo:** EmailJS, un servicio de correo gratuito pensado para usarse desde el cliente, sin servidor propio.
 - **Plataformas de ejecución:** Android, escritorio y web, en anchos de 360 a 1920 píxeles (RNF-01).
 
@@ -31,12 +32,14 @@ flowchart LR
   services --> sdk[supabase_flutter]
   services --> email[EmailJS · recordatorios]
   sdk --> auth[Auth]
+  sdk --> storage[Storage · fotos de perfil]
   sdk --> db[(Base de datos · organizaciones, eventos y recomendaciones)]
 ```
 
 ## Qué cubre cada servicio
 
-- **Supabase Auth:** Inicio y cierre de sesión de administradores y colaboradores; asignación de identidad única (`uuid`).
+- **Supabase Auth:** Registro de una organización nueva, inicio y cierre de sesión de administradores y colaboradores, y sesión guardada en el dispositivo; asignación de identidad única (`uuid`).
+- **Supabase Storage:** Fotos de perfil de los miembros en el bucket público `avatars`, en `<uuid de Auth>/<marca de tiempo>.<extensión>`, para que cada foto nueva tenga su propia URL. La base de datos guarda solo la ruta (AD-06).
 - **Supabase Postgres (PostgREST):** Persistencia relacional de organizaciones, usuarios, categorías, eventos, campos de formulario, cronogramas, tareas, inscripciones, respuestas, recomendaciones, bloques y recordatorios, cargando inicialmente el dataset sintético como datos semilla. Detalle en `docs/modelo.md`.
 - **EmailJS:** Envío de cada recordatorio a los inscritos cuando el administrador pulsa *Enviar recordatorio* (F-08). El texto del correo vive en una plantilla de EmailJS; la app le pasa el nombre, la fecha y la modalidad del evento y el correo de cada inscrito. Para Android y escritorio hay que permitir en la cuenta de EmailJS las llamadas desde aplicaciones que no son navegador.
 
@@ -63,7 +66,7 @@ flowchart LR
 - **Evita:** Recomendaciones incompletas o de origen desconocido que el administrador no puede evaluar.
 
 ### AD-06 · Sin almacenamiento binario en base de datos
-- **Regla:** La base de datos relacional almacena únicamente datos estructurados y texto; no se persisten archivos binarios ni imágenes en Postgres.
+- **Regla:** La base de datos relacional almacena únicamente datos estructurados y texto; no se persisten archivos binarios ni imágenes en Postgres. Los archivos van a Supabase Storage y la tabla guarda su ruta.
 - **Evita:** La saturación de espacio y la degradación del rendimiento de Postgres.
 
 ### AD-07 · La recomendación se guarda antes de mostrarse
@@ -85,13 +88,14 @@ flowchart LR
 ## Diferido
 
 - **Envío automático de recordatorios:** Que los correos salgan solos el día programado, sin que el administrador lo pida, necesita un servidor que se ejecute sin la app abierta. En el MVP el envío es bajo demanda (AD-10).
-- **Supabase Storage:** No se utiliza almacenamiento de archivos, imágenes o afiches pesados en el MVP.
+- **Archivos pesados en Storage:** Afiches, documentos o videos de los eventos. En el MVP Storage solo guarda la foto de perfil de cada miembro.
 - **Supabase Edge Functions, Realtime y RLS:** Funciones serverless, sincronización en tiempo real por WebSockets y políticas avanzadas por fila diferidas para mantener la arquitectura ligera. Mientras tanto, AD-09 aísla las organizaciones desde la capa de servicios.
 - **Modelos estadísticos avanzados:** Algoritmos nativos en backend (k-NN, forecasting de series temporales, descomposición estacional) aplazados para cuando la plataforma disponga de un volumen representativo de datos reales.
-- **Paquetes externos adicionales:** Se difiere la integración de librerías adicionales a `supabase_flutter` y a la de EmailJS hasta acordar su necesidad con el equipo.
+- **Paquetes externos adicionales:** Se difiere la integración de librerías adicionales a `supabase_flutter`, `image_picker` y la de EmailJS hasta acordar su necesidad con el equipo.
 
 ## Historial
 
+- 0.4.0 · 2026-12-01 · Entra Supabase Storage para la foto de perfil (RF-17): se agrega al resumen, al stack (`image_picker`), al diagrama y a los servicios, AD-06 dice dónde van los archivos y *Diferido* queda solo con los archivos pesados de los eventos. Auth cubre también el registro (RF-16) y la sesión guardada.
 - 0.3.0 · 2026-12-01 · Se unifica en una sola versión sin IA, según la retroalimentación de la entrega 2: sale la API de Gemini del resumen, el diagrama, los servicios, AD-01, AD-02, AD-04, AD-07, AD-08, AD-09 y *Diferido*; AD-05 pasa a ser la regla del recomendador, que arma las sugerencias con el historial de la base de datos. El diagrama nombra las piezas reales (`lib/services` y las tablas). Los recordatorios por correo pasan a enviarse bajo demanda con EmailJS: se agrega al resumen, al stack, al diagrama, a los servicios, a AD-01, AD-02 y AD-04, nueva AD-10, y el envío automático queda en *Diferido* con su razón.
 - 0.2.0 · 2026-11-06 · AD-04 reconoce que en el MVP la clave de Gemini va en el build, nueva AD-09 (aislamiento por organización), enlace a `docs/modelo.md` y "ágil" fuera del resumen, según el reporte de la crítica.
 - 0.1.0 · 2026-11-06 · Primera versión.

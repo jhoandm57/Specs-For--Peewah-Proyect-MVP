@@ -38,8 +38,8 @@ inscripciones y los recordatorios.
 
 El prototipo Flutter se ejecuta desde app/ y comienza en app/lib/main.dart.
 La interfaz se divide en screens/, pages/, components/ y theme/. Los modelos
-están en models/. Los datos simulados viven en data/ y la lógica de sesión
-en domain/. Las pruebas viven en app/test/.
+están en models/. Los datos simulados viven en data/ y la sesión con
+Supabase Auth en services/auth_service.dart. Las pruebas viven en app/test/.
 
 Para ejecutar en web, desde app/: flutter run -d chrome.
 Para probar, desde app/: flutter test.

@@ -6,6 +6,7 @@ import '../models/auth_user.dart';
 import '../data/mock_events.dart';
 import '../models/event.dart';
 import '../pages/events_page.dart';
+import '../services/auth_service.dart';
 import 'event_detail_screen.dart';
 import 'new_event_screen.dart';
 
@@ -120,9 +121,18 @@ class _EventsScreenState extends State<EventsScreen> {
       confirmKey: const Key('confirm_logout_button'),
     );
 
-    if (shouldLogout == true && mounted) {
-      Navigator.of(context).pushNamedAndRemoveUntil('/', (route) => false);
+    if (shouldLogout != true) return;
+    try {
+      await AuthService().signOut();
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('No se pudo conectar. Revisa tu conexión')),
+      );
+      return;
     }
+    if (!mounted) return;
+    Navigator.of(context).pushNamedAndRemoveUntil('/login', (route) => false);
   }
 
   @override
@@ -144,6 +154,14 @@ class _EventsScreenState extends State<EventsScreen> {
           ],
         ),
         actions: [
+          IconButton(
+            key: const Key('open_profile_button'),
+            icon: const Icon(Icons.account_circle_outlined),
+            tooltip: 'Mi perfil',
+            onPressed: () => Navigator.of(
+              context,
+            ).pushNamed('/perfil', arguments: widget.user),
+          ),
           IconButton(
             key: const Key('open_gallery_button'),
             icon: const Icon(Icons.palette_outlined),
