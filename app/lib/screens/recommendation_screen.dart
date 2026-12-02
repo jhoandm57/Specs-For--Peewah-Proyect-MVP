@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../models/auth_user.dart';
-import '../data/mock_recommendations.dart';
 import '../models/event.dart';
 import '../pages/recommendation_page.dart';
+import '../services/recommendations_service.dart';
 import 'edit_block_screen.dart';
 import 'temporality_screen.dart';
 
@@ -17,12 +17,13 @@ class RecommendationScreen extends StatefulWidget {
   final Event draft;
   final Event? baseEvent;
 
-  /// Eventos anteriores de la organización, que llegan por el constructor
-  /// desde EventsScreen. De aquí salen los eventos similares.
+  /// Eventos anteriores de la organización. Ya no se usan para las
+  /// sugerencias (salen de Supabase): solo se pasan al paso 3, que todavía
+  /// calcula sus fechas con ellos.
   final List<Event> history;
 
-  /// Tiempo simulado de búsqueda de eventos similares.
-  final Duration searchDelay;
+  /// Servicio que busca y guarda las sugerencias. Si no llega, se usa el real.
+  final RecommendationsService? service;
   final ValueChanged<Event>? onEventCreated;
 
   const RecommendationScreen({
@@ -31,7 +32,7 @@ class RecommendationScreen extends StatefulWidget {
     required this.draft,
     required this.history,
     this.baseEvent,
-    this.searchDelay = const Duration(milliseconds: 600),
+    this.service,
     this.onEventCreated,
   });
 
@@ -40,10 +41,15 @@ class RecommendationScreen extends StatefulWidget {
 }
 
 class _RecommendationScreenState extends State<RecommendationScreen> {
+  late final RecommendationsService _service =
+      widget.service ?? RecommendationsService();
   var _loading = true;
   var _usesTypicalConfiguration = false;
   var _showMissingDecisions = false;
   var _blocks = <RecommendationBlock>[];
+  String? _recommendationId;
+  String? _loadError;
+  String? _saveError;
 
   @override
   void initState() {
@@ -52,38 +58,59 @@ class _RecommendationScreenState extends State<RecommendationScreen> {
   }
 
   Future<void> _loadSuggestions() async {
-    await Future<void>.delayed(widget.searchDelay);
-    if (!mounted) return;
-
-    final suggestions = suggestBlocks(
-      draft: widget.draft,
-      history: widget.history,
-      baseEvent: widget.baseEvent,
-    );
     setState(() {
-      _blocks = suggestions.blocks;
-      _usesTypicalConfiguration = suggestions.usesTypicalConfiguration;
-      _loading = false;
+      _loading = true;
+      _loadError = null;
     });
+    try {
+      final suggestions = await _service.generate(widget.draft);
+      if (!mounted) return;
+      setState(() {
+        _recommendationId = suggestions.recommendation.id;
+        _blocks = suggestions.recommendation.blocks;
+        _usesTypicalConfiguration = suggestions.usesTypicalConfiguration;
+        _loading = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _loadError = 'No se pudieron generar las sugerencias';
+      });
+    }
   }
 
-  void _updateBlock(
+  /// Aplica la decisión en pantalla y la guarda en Supabase. Si no se puede
+  /// guardar, el bloque vuelve a como estaba y se avisa.
+  Future<void> _updateBlock(
     RecommendationBlockType type,
     RecommendationBlock Function(RecommendationBlock block) change,
-  ) {
+  ) async {
+    final previous = _blocks;
+    final changed = change(previous.firstWhere((block) => block.type == type));
     setState(() {
       _blocks = [
-        for (final block in _blocks) block.type == type ? change(block) : block,
+        for (final block in previous) block.type == type ? changed : block,
       ];
       _showMissingDecisions = false;
+      _saveError = null;
     });
+    try {
+      await _service.saveDecision(changed, widget.user);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _blocks = previous;
+        _saveError = 'No se pudo guardar la decisión. Inténtalo de nuevo';
+      });
+    }
   }
 
   Future<void> _editBlock(RecommendationBlockType type) async {
     final block = _blocks.firstWhere((block) => block.type == type);
     final items = await EditBlockScreen.open(context, block);
     if (!mounted || items == null) return;
-    _updateBlock(type, (block) => block.edit(items));
+    await _updateBlock(type, (block) => block.edit(items));
   }
 
   void _next() {
@@ -101,38 +128,35 @@ class _RecommendationScreenState extends State<RecommendationScreen> {
   /// - un bloque rechazado deja su parte vacía;
   /// - un bloque editado reemplaza su parte con lo que escribió el
   ///   administrador (antes se quedaba con el contenido anterior);
-  /// - un bloque aceptado conserva la configuración que ya traía el evento.
+  /// - un bloque aceptado pasa su contenido sugerido a la configuración.
   Event _eventWithDecisions() {
     final draft = widget.draft;
     final form = _blockOf(RecommendationBlockType.formulario);
     final schedule = _blockOf(RecommendationBlockType.cronograma);
     final tasks = _blockOf(RecommendationBlockType.tareas);
 
+    // El evento llega del paso 1 sin configuración: cada parte sale del
+    // contenido del bloque (aceptado: lo sugerido; editado: lo escrito).
     return draft.copyWith(
-      registrationFields: switch (form?.decision) {
-        RecommendationDecision.rechazado => const [],
-        RecommendationDecision.editado => [
-          for (final item in form!.finalItems) _fieldFromItem(item),
-        ],
-        _ => null,
-      },
-      schedule: switch (schedule?.decision) {
-        RecommendationDecision.rechazado => const [],
-        RecommendationDecision.editado => [
-          for (final (index, item) in schedule!.finalItems.indexed)
-            _activityFromItem(item, index),
-        ],
-        _ => null,
-      },
-      tasks: switch (tasks?.decision) {
-        RecommendationDecision.rechazado => const [],
-        RecommendationDecision.editado => [
-          for (final (index, item) in tasks!.finalItems.indexed)
-            _taskFromItem(item, index),
-        ],
-        _ => null,
-      },
-      recommendation: draft.recommendation.copyWith(blocks: _blocks),
+      registrationFields: form == null
+          ? null
+          : [for (final item in form.currentItems) _fieldFromItem(item)],
+      schedule: schedule == null
+          ? null
+          : [
+              for (final (index, item) in schedule.currentItems.indexed)
+                _activityFromItem(item, index),
+            ],
+      tasks: tasks == null
+          ? null
+          : [
+              for (final (index, item) in tasks.currentItems.indexed)
+                _taskFromItem(item, index),
+            ],
+      recommendation: draft.recommendation.copyWith(
+        id: _recommendationId,
+        blocks: _blocks,
+      ),
     );
   }
 
@@ -224,6 +248,9 @@ class _RecommendationScreenState extends State<RecommendationScreen> {
         usesTypicalConfiguration: _usesTypicalConfiguration,
         showMissingDecisions: _showMissingDecisions,
         blocks: _blocks,
+        errorMessage: _loadError,
+        saveError: _saveError,
+        onRetry: _loadSuggestions,
         onAccept: (type) => _updateBlock(type, (block) => block.accept()),
         onEdit: _editBlock,
         onReject: (type) => _updateBlock(type, (block) => block.reject()),

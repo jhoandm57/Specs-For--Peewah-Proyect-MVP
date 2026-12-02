@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import '../../helpers/fake_recommendations_service.dart';
 import '../../helpers/test_users.dart';
 import 'package:app/data/mock_events.dart';
-import 'package:app/data/mock_recommendations.dart';
 import 'package:app/models/event.dart';
 import 'package:app/screens/recommendation_screen.dart';
 
@@ -32,41 +32,6 @@ String _decisionOf(WidgetTester tester, String type) {
 }
 
 void main() {
-  group('suggestBlocks', () {
-    test('CA-1: usa los eventos similares de la organización', () {
-      final result = suggestBlocks(
-        draft: _draft(EventCategory.congreso, EventModality.hibrida),
-        history: mockEvents,
-      );
-
-      expect(result.usesTypicalConfiguration, isFalse);
-      expect(result.blocks, hasLength(3));
-      for (final block in result.blocks) {
-        expect(block.decision, RecommendationDecision.pendiente);
-        expect(
-          block.originEvents,
-          contains('Congreso Internacional de Tecnología 2025'),
-        );
-      }
-    });
-
-    test('CA-2: sin eventos similares usa la configuración típica', () {
-      final result = suggestBlocks(
-        draft: _draft(EventCategory.taller, EventModality.presencial),
-        history: mockEvents,
-      );
-
-      expect(result.usesTypicalConfiguration, isTrue);
-      expect(result.blocks, hasLength(3));
-      expect(
-        result.blocks.every(
-          (block) => block.decision == RecommendationDecision.pendiente,
-        ),
-        isTrue,
-      );
-    });
-  });
-
   group('RecommendationBlock', () {
     const block = RecommendationBlock(
       type: RecommendationBlockType.formulario,
@@ -94,6 +59,87 @@ void main() {
     });
   });
 
+  Widget screen(FakeRecommendationsService service) => MaterialApp(
+    home: RecommendationScreen(
+      user: mockAdminUser,
+      draft: _draft(EventCategory.taller, EventModality.presencial),
+      history: mockEvents,
+      service: service,
+    ),
+  );
+
+  testWidgets('CA-1: con eventos similares no sale el aviso de configuración típica', (
+    tester,
+  ) async {
+    await tester.pumpWidget(screen(FakeRecommendationsService(typical: false)));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('typical_configuration_notice')), findsNothing);
+    expect(find.byKey(const Key('accept_formulario')), findsOneWidget);
+  });
+
+  testWidgets('CA-4: cada decisión se guarda en el servicio', (tester) async {
+    final service = FakeRecommendationsService();
+    await tester.pumpWidget(screen(service));
+    await tester.pumpAndSettle();
+
+    await _tapKey(tester, 'accept_formulario');
+    await _tapKey(tester, 'reject_cronograma');
+
+    expect(service.saved, hasLength(2));
+    expect(service.saved.first.decision, RecommendationDecision.aceptado);
+    expect(service.saved.last.decision, RecommendationDecision.rechazado);
+    expect(service.saved.last.id, 'block-cronograma');
+  });
+
+  testWidgets('CA-6: si no se puede guardar la decisión, el bloque no cambia', (
+    tester,
+  ) async {
+    await tester.pumpWidget(screen(FakeRecommendationsService(failSave: true)));
+    await tester.pumpAndSettle();
+
+    await _tapKey(tester, 'accept_formulario');
+
+    expect(find.byKey(const Key('save_decision_error')), findsOneWidget);
+    await _tapKey(tester, 'recommendation_next_button');
+    expect(find.text('Decide qué haces con los tres bloques'), findsOneWidget);
+  });
+
+  testWidgets('CA-7: error al buscar las sugerencias y reintento', (
+    tester,
+  ) async {
+    final service = FakeRecommendationsService(failLoad: true);
+    await tester.pumpWidget(screen(service));
+    await tester.pumpAndSettle();
+
+    expect(find.text('No se pudieron generar las sugerencias'), findsOneWidget);
+
+    service.failLoad = false;
+    await _tapKey(tester, 'recommendation_retry_button');
+
+    expect(find.text('No se pudieron generar las sugerencias'), findsNothing);
+    expect(find.byKey(const Key('accept_formulario')), findsOneWidget);
+    expect(service.generateCalls, 2);
+  });
+
+  testWidgets('CA-8: sin sugerencias muestra el mensaje', (tester) async {
+    await tester.pumpWidget(screen(FakeRecommendationsService(empty: true)));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('No hay sugerencias para este tipo de evento'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('CA-2: mientras busca muestra "Buscando eventos similares…"', (
+    tester,
+  ) async {
+    await tester.pumpWidget(screen(FakeRecommendationsService()));
+    expect(find.text('Buscando eventos similares…'), findsOneWidget);
+    await tester.pumpAndSettle();
+  });
+
   testWidgets('Paso 2: decidir los tres bloques y ver las decisiones', (
     tester,
   ) async {
@@ -105,7 +151,7 @@ void main() {
           user: mockAdminUser,
           draft: _draft(EventCategory.taller, EventModality.presencial),
           history: mockEvents,
-          searchDelay: Duration.zero,
+          service: FakeRecommendationsService(),
           onEventCreated: (event) => delivered = event,
         ),
       ),

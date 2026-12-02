@@ -7,6 +7,7 @@ import '../models/event.dart';
 import '../pages/events_page.dart';
 import '../services/auth_service.dart';
 import '../services/events_service.dart';
+import '../services/recommendations_service.dart';
 import 'event_detail_screen.dart';
 import 'new_event_screen.dart';
 
@@ -17,8 +18,14 @@ import 'new_event_screen.dart';
 class EventsScreen extends StatefulWidget {
   final AuthUser user;
   final EventsService? service;
+  final RecommendationsService? recommendationsService;
 
-  const EventsScreen({super.key, required this.user, this.service});
+  const EventsScreen({
+    super.key,
+    required this.user,
+    this.service,
+    this.recommendationsService,
+  });
 
   @override
   State<EventsScreen> createState() => _EventsScreenState();
@@ -128,6 +135,8 @@ class _EventsScreenState extends State<EventsScreen> {
           events: List.unmodifiable(_events),
           baseEvent: baseEvent,
           onEventCreated: _onEventCreated,
+          service: _service,
+          recommendationsService: widget.recommendationsService,
         ),
       ),
     );

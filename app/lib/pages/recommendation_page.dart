@@ -17,6 +17,14 @@ class RecommendationPage extends StatelessWidget {
   final bool usesTypicalConfiguration;
   final bool showMissingDecisions;
   final List<RecommendationBlock> blocks;
+
+  /// Error al buscar las sugerencias; si no es nulo, se muestra con el botón
+  /// "Reintentar" en vez de los bloques.
+  final String? errorMessage;
+
+  /// Error al guardar la decisión de un bloque.
+  final String? saveError;
+  final VoidCallback? onRetry;
   final ValueChanged<RecommendationBlockType> onAccept;
   final ValueChanged<RecommendationBlockType> onEdit;
   final ValueChanged<RecommendationBlockType> onReject;
@@ -31,6 +39,9 @@ class RecommendationPage extends StatelessWidget {
     required this.usesTypicalConfiguration,
     required this.showMissingDecisions,
     required this.blocks,
+    this.errorMessage,
+    this.saveError,
+    this.onRetry,
     required this.onAccept,
     required this.onEdit,
     required this.onReject,
@@ -84,6 +95,13 @@ class RecommendationPage extends StatelessWidget {
                 const SizedBox(height: 20),
                 if (loading)
                   const _LoadingState()
+                else if (errorMessage != null)
+                  _ErrorState(message: errorMessage!, onRetry: onRetry)
+                else if (blocks.isEmpty)
+                  const _Notice(
+                    key: Key('no_suggestions_message'),
+                    text: 'No hay sugerencias para este tipo de evento',
+                  )
                 else ...[
                   if (usesTypicalConfiguration) ...[
                     _Notice(
@@ -114,6 +132,19 @@ class RecommendationPage extends StatelessWidget {
                     ),
                   ),
                 ],
+                if (saveError != null) ...[
+                  const SizedBox(height: 14),
+                  Text(
+                    saveError!,
+                    key: const Key('save_decision_error'),
+                    textAlign: TextAlign.right,
+                    style: const TextStyle(
+                      color: Color(0xFFB91C1C),
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
                 if (showMissingDecisions) ...[
                   const SizedBox(height: 14),
                   const Text(
@@ -140,7 +171,7 @@ class RecommendationPage extends StatelessWidget {
                     ),
                     PrimaryButton(
                       buttonKey: const Key('recommendation_next_button'),
-                      onPressed: loading ? null : onNext,
+                      onPressed: loading || errorMessage != null ? null : onNext,
                       icon: Icons.arrow_forward_rounded,
                       label: 'Siguiente',
                     ),
@@ -149,6 +180,42 @@ class RecommendationPage extends StatelessWidget {
               ],
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ErrorState extends StatelessWidget {
+  final String message;
+  final VoidCallback? onRetry;
+
+  const _ErrorState({required this.message, required this.onRetry});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 32),
+      child: Center(
+        child: Column(
+          children: [
+            Text(
+              message,
+              key: const Key('recommendation_error_message'),
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                color: AppColors.gray800,
+                fontSize: 14,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 12),
+            SecondaryButton(
+              buttonKey: const Key('recommendation_retry_button'),
+              onPressed: onRetry,
+              label: 'Reintentar',
+            ),
+          ],
         ),
       ),
     );

@@ -116,6 +116,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
           events: widget.events,
           baseEvent: _currentEvent,
           onEventCreated: widget.onEventCreated,
+          service: _service,
         ),
       ),
     );
