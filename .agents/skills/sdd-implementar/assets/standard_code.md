@@ -44,5 +44,4 @@ Todo lo demás es `StatelessWidget`.
 
 - Código en inglés: clases, archivos, variables y rutas. Los textos que ve el usuario, en español.
 - Imports del proyecto con `package:<nombre_del_paquete>/...` (el `name` de `pubspec.yaml`), nunca relativos.
-- Sin comentarios, salvo una línea `///` que describe cada clase pública.
 - Para redondear una imagen: `Container` con `borderRadius` y `clipBehavior: Clip.antiAlias`, sin `ClipRRect`.

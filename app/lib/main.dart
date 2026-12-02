@@ -15,10 +15,19 @@ import 'package:app/theme/app_theme.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  await Supabase.initialize(
-    url: 'https://enoriasmjmragxgmywgj.supabase.co',
-    publishableKey: 'sb_publishable_pMRJ4QbmvxFNlkWIzc6O4w_2Ndk8p8E',
-  );
+  // La URL y la publishable key no van escritas en el código (AD-04): se
+  // leen de las variables que se pasan al correr la app, con
+  // --dart-define-from-file=env.json. Ver el README.
+  const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
+  const supabaseKey = String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY');
+  if (supabaseUrl.isEmpty || supabaseKey.isEmpty) {
+    throw StateError(
+      'Faltan SUPABASE_URL y SUPABASE_PUBLISHABLE_KEY. Corre la app con '
+      '--dart-define-from-file=env.json (ver el README).',
+    );
+  }
+
+  await Supabase.initialize(url: supabaseUrl, publishableKey: supabaseKey);
 
   runApp(const PeewahApp());
 }
