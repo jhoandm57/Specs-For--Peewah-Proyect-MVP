@@ -1,6 +1,6 @@
 # Modelo de datos · Recomendador de Eventos para Peewah
 
-Versión 0.1.1 · 2026-12-01 · Basado en requisitos 0.3.0, architectural_spine 0.3.0 y las specs F-01 a F-08.
+Versión 0.1.2 · 2026-12-01 · Basado en requisitos 0.4.0, architectural_spine 0.4.0 y las specs F-01 a F-09.
 
 ## organizaciones
 
@@ -14,6 +14,7 @@ Versión 0.1.1 · 2026-12-01 · Basado en requisitos 0.3.0, architectural_spine 
 - usuario_id (uuid de Auth, AD-03)
 - nombre
 - rol (administrador o colaborador)
+- ruta_foto (ruta de la foto de perfil en el bucket `avatars`, vacía si no tiene; F-09)
 
 ## categorias
 
