@@ -1,19 +1,22 @@
 import 'package:flutter/material.dart';
 
-import '../theme/app_colors.dart';
-import '../models/auth_user.dart';
-import '../components/primary_button.dart';
-import '../components/app_text_field.dart';
+import 'package:app/components/app_text_field.dart';
+import 'package:app/components/primary_button.dart';
+import 'package:app/components/surface_card.dart';
+import 'package:app/theme/app_colors.dart';
 
+/// Formulario de inicio de sesión (F-01); el estado vive en LoginScreen.
 class LoginPage extends StatelessWidget {
   final String email;
   final String password;
   final bool obscurePassword;
-  final ValueChanged<String> onEmailChanged;
-  final ValueChanged<String> onPasswordChanged;
-  final VoidCallback onTogglePassword;
-  final VoidCallback onLogin;
-  final ValueChanged<UserRole> onQuickLogin;
+  final bool isLoading;
+  final String? errorMessage;
+  final Function(String) onEmailChanged;
+  final Function(String) onPasswordChanged;
+  final Function() onTogglePassword;
+  final Function() onLogin;
+  final Function() onRegister;
 
   const LoginPage({
     super.key,
@@ -23,8 +26,10 @@ class LoginPage extends StatelessWidget {
     required this.onEmailChanged,
     required this.onPasswordChanged,
     required this.onTogglePassword,
+    required this.isLoading,
+    required this.errorMessage,
     required this.onLogin,
-    required this.onQuickLogin,
+    required this.onRegister,
   });
 
   @override
@@ -76,13 +81,8 @@ class LoginPage extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 28),
-                Container(
-                  padding: const EdgeInsets.all(18),
-                  decoration: BoxDecoration(
-                    color: AppColors.white,
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: AppColors.gray200),
-                  ),
+                SurfaceCard(
+                  radius: 16,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
@@ -91,6 +91,7 @@ class LoginPage extends StatelessWidget {
                         initialValue: email,
                         keyboardType: TextInputType.emailAddress,
                         textInputAction: TextInputAction.next,
+                        enabled: !isLoading,
                         onChanged: onEmailChanged,
                         labelText: 'Correo electrónico',
                         hintText: 'tu.correo@organizacion.com',
@@ -102,6 +103,7 @@ class LoginPage extends StatelessWidget {
                         initialValue: password,
                         obscureText: obscurePassword,
                         textInputAction: TextInputAction.done,
+                        enabled: !isLoading,
                         onChanged: onPasswordChanged,
                         labelText: 'Contraseña',
                         hintText: '••••••••',
@@ -118,154 +120,47 @@ class LoginPage extends StatelessWidget {
                           ),
                         ),
                       ),
+                      if (errorMessage != null) ...[
+                        const SizedBox(height: 12),
+                        Text(
+                          errorMessage!,
+                          key: const Key('login_error_text'),
+                          style: const TextStyle(
+                            color: Colors.red,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
                       const SizedBox(height: 18),
                       PrimaryButton(
                         buttonKey: const Key('login_button'),
-                        label: 'Iniciar sesión',
+                        label: isLoading ? 'Iniciando sesión…' : 'Iniciar sesión',
+                        isLoading: isLoading,
                         isFullWidth: true,
-                        onPressed: onLogin,
+                        onPressed: isLoading ? null : onLogin,
                       ),
                     ],
                   ),
                 ),
-                const SizedBox(height: 24),
-                Row(
-                  children: [
-                    const Expanded(child: Divider()),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      child: Text(
-                        'ACCESOS RÁPIDOS DE PRUEBA',
-                        style: TextStyle(
-                          color: AppColors.gray500,
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 0.6,
-                        ),
-                      ),
-                    ),
-                    const Expanded(child: Divider()),
-                  ],
-                ),
-                const SizedBox(height: 14),
-                _QuickAccessCard(
-                  key: const Key('quick_login_admin'),
-                  icon: Icons.admin_panel_settings_outlined,
-                  title: 'Administrador base',
-                  email: 'admin@peewah.co',
-                  description:
-                      'Acceso completo · Nuevo evento y Usar como base',
-                  onTap: () => onQuickLogin(UserRole.administrador),
-                ),
-                const SizedBox(height: 10),
-                _QuickAccessCard(
-                  key: const Key('quick_login_collaborator'),
-                  icon: Icons.groups_2_outlined,
-                  title: 'Colaborador base',
-                  email: 'colab@peewah.co',
-                  description: 'Permisos restringidos · Solo consulta',
-                  onTap: () => onQuickLogin(UserRole.colaborador),
-                ),
                 const SizedBox(height: 18),
-                const Text(
-                  'Prototipo visual con datos simulados. Aún no se valida la sesión.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: AppColors.gray500,
-                    fontSize: 11,
-                    height: 1.4,
-                  ),
+                Wrap(
+                  alignment: WrapAlignment.center,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    const Text(
+                      '¿Tu organización no tiene cuenta?',
+                      style: TextStyle(color: AppColors.gray600, fontSize: 13),
+                    ),
+                    TextButton(
+                      key: const Key('open_register_button'),
+                      onPressed: isLoading ? null : onRegister,
+                      child: const Text('Crear cuenta'),
+                    ),
+                  ],
                 ),
               ],
             ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _QuickAccessCard extends StatelessWidget {
-  final IconData icon;
-  final String title;
-  final String email;
-  final String description;
-  final VoidCallback onTap;
-
-  const _QuickAccessCard({
-    super.key,
-    required this.icon,
-    required this.title,
-    required this.email,
-    required this.description,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: AppColors.white,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: const BorderSide(color: AppColors.gray200),
-      ),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Row(
-            children: [
-              Container(
-                width: 42,
-                height: 42,
-                decoration: BoxDecoration(
-                  color: AppColors.gray100,
-                  borderRadius: BorderRadius.circular(11),
-                ),
-                child: Icon(icon, color: AppColors.black, size: 21),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: const TextStyle(
-                        color: AppColors.black,
-                        fontSize: 14,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      email,
-                      style: const TextStyle(
-                        color: AppColors.gray600,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      description,
-                      style: const TextStyle(
-                        color: AppColors.gray500,
-                        fontSize: 11,
-                        height: 1.3,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              const Icon(
-                Icons.arrow_forward_rounded,
-                size: 18,
-                color: AppColors.black,
-              ),
-            ],
           ),
         ),
       ),

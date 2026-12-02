@@ -11,6 +11,7 @@ import '../components/status_badge.dart';
 import '../components/suggested_date_card.dart';
 import '../components/primary_button.dart';
 import '../components/secondary_button.dart';
+import '../components/surface_card.dart';
 
 class EventDetailPage extends StatelessWidget {
   final Event event;
@@ -19,6 +20,9 @@ class EventDetailPage extends StatelessWidget {
   final VoidCallback? onEdit;
   final VoidCallback? onDelete;
 
+  /// Abre los recordatorios del evento (F-08). Si es nulo, no hay botón.
+  final void Function()? onOpenReminders;
+
   const EventDetailPage({
     super.key,
     required this.event,
@@ -26,6 +30,7 @@ class EventDetailPage extends StatelessWidget {
     required this.onUseAsBase,
     this.onEdit,
     this.onDelete,
+    this.onOpenReminders,
   });
 
   @override
@@ -56,6 +61,10 @@ class EventDetailPage extends StatelessWidget {
                     final recommendations = _RecommendationsSection(
                       event: event,
                       dateEntries: dateEntries,
+                      onOpenReminders:
+                          event.status == EventStatus.configurado
+                          ? onOpenReminders
+                          : null,
                     );
 
                     if (!isWide) {
@@ -124,14 +133,10 @@ class _SummaryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
+    // Recuadro blanco del encabezado, del componente compartido.
+    return SurfaceCard(
       padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: AppColors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.gray200),
-      ),
+      radius: 16,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -331,10 +336,12 @@ class _OperationalSection extends StatelessWidget {
 class _RecommendationsSection extends StatelessWidget {
   final Event event;
   final List<_DateEntry> dateEntries;
+  final void Function()? onOpenReminders;
 
   const _RecommendationsSection({
     required this.event,
     required this.dateEntries,
+    this.onOpenReminders,
   });
 
   @override
@@ -391,6 +398,15 @@ class _RecommendationsSection extends StatelessWidget {
                 date: entry.date,
                 eventDate: event.date,
               ),
+          if (onOpenReminders != null) ...[
+            const SizedBox(height: 4),
+            SecondaryButton(
+              buttonKey: const Key('open_reminders_button'),
+              onPressed: onOpenReminders,
+              icon: Icons.mark_email_unread_outlined,
+              label: 'Recordatorios',
+            ),
+          ],
         ],
       ),
     );

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../theme/app_colors.dart';
 import '../models/event.dart';
+import 'decision_buttons.dart';
 import 'status_badge.dart';
 
 /// Tarjeta de un bloque sugerido (formulario, cronograma o tareas).
@@ -94,32 +95,13 @@ class RecommendationBlockCard extends StatelessWidget {
           ],
           if (_hasActions) ...[
             const SizedBox(height: 12),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                _DecisionButton(
-                  key: Key('accept_${block.type.name}'),
-                  label: 'Aceptar',
-                  icon: Icons.check_rounded,
-                  selected: decision == RecommendationDecision.aceptado,
-                  onPressed: onAccept,
-                ),
-                _DecisionButton(
-                  key: Key('edit_${block.type.name}'),
-                  label: 'Editar',
-                  icon: Icons.edit_outlined,
-                  selected: isEdited,
-                  onPressed: onEdit,
-                ),
-                _DecisionButton(
-                  key: Key('reject_${block.type.name}'),
-                  label: 'Rechazar',
-                  icon: Icons.close_rounded,
-                  selected: isRejected,
-                  onPressed: onReject,
-                ),
-              ],
+            // Los botones de decisión vienen del componente compartido.
+            DecisionButtons(
+              decision: decision,
+              onAccept: onAccept,
+              onEdit: onEdit,
+              onReject: onReject,
+              keySuffix: block.type.name,
             ),
           ],
         ],
@@ -168,40 +150,6 @@ class BulletList extends StatelessWidget {
             ),
           ),
       ],
-    );
-  }
-}
-
-class _DecisionButton extends StatelessWidget {
-  final String label;
-  final IconData icon;
-  final bool selected;
-  final VoidCallback? onPressed;
-
-  const _DecisionButton({
-    super.key,
-    required this.label,
-    required this.icon,
-    required this.selected,
-    required this.onPressed,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final foreground = selected ? AppColors.white : AppColors.black;
-
-    return OutlinedButton.icon(
-      onPressed: onPressed,
-      icon: Icon(icon, size: 16, color: foreground),
-      label: Text(label, style: TextStyle(color: foreground)),
-      style: OutlinedButton.styleFrom(
-        foregroundColor: foreground,
-        backgroundColor: selected ? AppColors.black : AppColors.white,
-        side: BorderSide(color: selected ? AppColors.black : AppColors.gray300),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        minimumSize: const Size(0, 36),
-        textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
-      ),
     );
   }
 }

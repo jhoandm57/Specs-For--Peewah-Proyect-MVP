@@ -1,6 +1,6 @@
 # Modelo de datos · Recomendador de Eventos para Peewah
 
-Versión 0.1.0 · 2026-11-06 · Basado en requisitos 0.2.0, architectural_spine 0.2.0 y las specs F-01 a F-08.
+Versión 0.1.3 · 2026-12-02 · Basado en requisitos 0.4.0, architectural_spine 0.4.0 y las specs F-01 a F-09.
 
 ## organizaciones
 
@@ -14,6 +14,7 @@ Versión 0.1.0 · 2026-11-06 · Basado en requisitos 0.2.0, architectural_spine 
 - usuario_id (uuid de Auth, AD-03)
 - nombre
 - rol (administrador o colaborador)
+- ruta_foto (ruta de la foto de perfil en el bucket `avatars`, vacía si no tiene; F-09)
 
 ## categorias
 
@@ -87,7 +88,7 @@ Versión 0.1.0 · 2026-11-06 · Basado en requisitos 0.2.0, architectural_spine 
 - tipo (formulario, cronograma o tareas)
 - contenido_sugerido (lo que devolvió el recomendador, AD-05)
 - decision (pendiente, aceptado, editado o rechazado; AD-07)
-- contenido_final (vacío si se aceptó o se rechazó)
+- contenido_final (lo que quedó tras decidir: igual al sugerido si se aceptó, lo editado si se editó, lista vacía si se rechazó; nulo mientras está pendiente)
 - decidido_por (FK a miembros)
 - decidido_en
 

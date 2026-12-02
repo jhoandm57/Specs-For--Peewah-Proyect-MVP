@@ -6,7 +6,7 @@ Un recomendador para Peewah que, en un flujo guiado de tres pasos, ayuda al admi
 de un evento recurrente a configurarlo: describe el evento, recibe bloques sugeridos
 (formulario, cronograma y tareas) que acepta, edita o rechaza, y recibe las fechas
 sugeridas para abrir inscripciones y enviar recordatorios. Es el MVP del curso Seminario
-de Ingeniería de Software (Icesi), con entrega la semana del 25/11/2026.
+de Ingeniería de Software (Icesi).
 
 ## Contexto
 
@@ -36,10 +36,16 @@ inscripciones y los recordatorios.
 
 ## Estructura actual
 
-El prototipo Flutter se ejecuta desde app/ y comienza en app/lib/main.dart.
+La app Flutter se ejecuta desde app/ y comienza en app/lib/main.dart, que
+inicializa Supabase y registra las rutas nombradas.
 La interfaz se divide en screens/, pages/, components/ y theme/. Los modelos
-están en models/. Los datos simulados viven en data/ y la lógica de sesión
-en domain/ y state/. Las pruebas viven en app/test/.
+están en models/, con fromMap para leer las filas de Supabase. Los servicios
+de services/ son las únicas clases que hablan con Supabase: auth_service.dart
+(sesión), profile_service.dart (foto de perfil) y events_service.dart
+(eventos). En data/ quedan solo los datos simulados que aún usa el asistente
+de creación. Las migraciones están en app/supabase/migrations/.
+Las pruebas viven en app/test/; test/helpers/ trae usuarios de prueba y un
+servicio de eventos falso para probar sin conexión.
 
 Para ejecutar en web, desde app/: flutter run -d chrome.
 Para probar, desde app/: flutter test.
@@ -58,3 +64,18 @@ anteriores: léelos antes de proponer o escribir código.
 Para implementar una funcionalidad, lee su spec y las invariantes de la spine que toca.
 Al terminarla, cambia su `estado` a `implementada` y actualiza el índice.
 Si un cambio contradice uno de estos documentos, dilo antes de hacerlo; no lo cambies en silencio.
+
+
+## Base de datos
+
+- El modelo de datos está en docs/modelo.md. Es la fuente
+  de verdad de las tablas, las columnas y las relaciones.
+- Las tablas se crean con migraciones del CLI de Supabase,
+  en supabase/migrations/. Nunca se editan a mano en el
+  dashboard.
+- Una migración que ya se subió no se edita: se crea otra.
+- Tablas en plural; tablas y columnas en inglés y snake_case.
+- Toda llave primaria es id uuid default gen_random_uuid().
+- Cada tabla nueva lleva su permiso, después del create table:
+  grant select, insert, update, delete on <tabla>
+  to anon, authenticated;

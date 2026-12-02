@@ -3,35 +3,90 @@ import 'package:flutter/material.dart';
 import '../components/confirm_dialog.dart';
 import '../components/primary_button.dart';
 import '../models/auth_user.dart';
-import '../data/mock_events.dart';
 import '../models/event.dart';
 import '../pages/events_page.dart';
+import '../services/auth_service.dart';
+import '../services/events_service.dart';
+import '../services/profile_service.dart';
+import '../services/recommendations_service.dart';
+import '../services/suggested_dates_service.dart';
 import 'event_detail_screen.dart';
 import 'new_event_screen.dart';
 
 /// Screen anfitriona del listado de eventos (F-02).
-/// Guarda la lista de eventos en su estado interno, gestiona los filtros
-/// y recibe los eventos nuevos con el callback onEventCreated.
+/// Es la única dueña de la lista de eventos: la guarda en su estado, se la
+/// pasa a las demás pantallas por el constructor y recibe los cambios
+/// (crear, editar y eliminar) por las funciones que les entrega.
 class EventsScreen extends StatefulWidget {
   final AuthUser user;
+  final EventsService? service;
+  final RecommendationsService? recommendationsService;
 
-  const EventsScreen({super.key, required this.user});
+  /// Servicio de fechas del paso 3 (F-05). Si no llega, se usa el real.
+  final SuggestedDatesService? suggestedDatesService;
+
+  const EventsScreen({
+    super.key,
+    required this.user,
+    this.service,
+    this.recommendationsService,
+    this.suggestedDatesService,
+  });
 
   @override
   State<EventsScreen> createState() => _EventsScreenState();
 }
 
 class _EventsScreenState extends State<EventsScreen> {
+  late final EventsService _service = widget.service ?? EventsService();
   EventCategory? _selectedCategory;
-  late List<Event> _events;
+  List<Event> _events = [];
+  bool _isLoading = true;
+  String? _errorMessage;
+  late String? _avatarPath = widget.user.avatarPath;
+
+  String? get _avatarUrl {
+    final path = _avatarPath;
+    if (path == null || path.isEmpty) return null;
+    return ProfileService().avatarUrl(widget.user.copyWith(avatarPath: path));
+  }
 
   @override
   void initState() {
     super.initState();
-    // Guarda la lista de eventos en el estado interno de la Screen
-    _events = List<Event>.from(
-      mockEvents.where((e) => e.organizationId == widget.user.organizationId),
-    );
+    _loadEvents();
+  }
+
+  Future<void> _openProfile() async {
+    await Navigator.of(context).pushNamed('/perfil', arguments: widget.user);
+    try {
+      final user = await AuthService().currentUser();
+      if (!mounted || user == null) return;
+      setState(() => _avatarPath = user.avatarPath);
+    } catch (_) {
+      return;
+    }
+  }
+
+  Future<void> _loadEvents() async {
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+    });
+    try {
+      final events = await _service.fetchEvents(widget.user);
+      if (!mounted) return;
+      setState(() {
+        _events = events;
+        _isLoading = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _isLoading = false;
+        _errorMessage = 'No se pudieron cargar los eventos';
+      });
+    }
   }
 
   List<Event> get _visibleEvents {
@@ -49,11 +104,13 @@ class _EventsScreenState extends State<EventsScreen> {
     setState(() {
       _events.removeWhere((e) => e.id == newEvent.id);
       _events.insert(0, newEvent);
-
-      // Sincroniza la persistencia en memoria durante la sesión
-      mockEvents.removeWhere((e) => e.id == newEvent.id);
-      mockEvents.insert(0, newEvent);
     });
+
+    // Cierra el asistente y abre el detalle del evento recién creado desde
+    // esta Screen. Así ese detalle queda conectado con esta lista y, si se
+    // edita o se elimina el evento, la lista se actualiza.
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    _openDetail(newEvent);
   }
 
   void _onEventUpdated(Event updatedEvent) {
@@ -64,20 +121,12 @@ class _EventsScreenState extends State<EventsScreen> {
       } else {
         _events.insert(0, updatedEvent);
       }
-
-      final mockIndex = mockEvents.indexWhere((e) => e.id == updatedEvent.id);
-      if (mockIndex != -1) {
-        mockEvents[mockIndex] = updatedEvent;
-      } else {
-        mockEvents.insert(0, updatedEvent);
-      }
     });
   }
 
   void _onEventDeleted(String eventId) {
     setState(() {
       _events.removeWhere((e) => e.id == eventId);
-      mockEvents.removeWhere((e) => e.id == eventId);
     });
   }
 
@@ -87,6 +136,12 @@ class _EventsScreenState extends State<EventsScreen> {
         builder: (_) => EventDetailScreen(
           event: event,
           user: widget.user,
+          service: _service,
+          recommendationsService: widget.recommendationsService,
+          suggestedDatesService: widget.suggestedDatesService,
+          // La lista baja por el constructor, por si se usa el evento como
+          // base. Va como copia de solo lectura: solo esta Screen la cambia.
+          events: List.unmodifiable(_events),
           onEventCreated: _onEventCreated,
           onEventUpdated: _onEventUpdated,
           onEventDeleted: _onEventDeleted,
@@ -100,8 +155,15 @@ class _EventsScreenState extends State<EventsScreen> {
       MaterialPageRoute<void>(
         builder: (_) => NewEventScreen(
           user: widget.user,
+          // La lista baja por el constructor: de ella salen los eventos que
+          // se pueden usar como base y el historial de las sugerencias. Va
+          // como copia de solo lectura: solo esta Screen la cambia.
+          events: List.unmodifiable(_events),
           baseEvent: baseEvent,
           onEventCreated: _onEventCreated,
+          service: _service,
+          recommendationsService: widget.recommendationsService,
+          suggestedDatesService: widget.suggestedDatesService,
         ),
       ),
     );
@@ -117,9 +179,18 @@ class _EventsScreenState extends State<EventsScreen> {
       confirmKey: const Key('confirm_logout_button'),
     );
 
-    if (shouldLogout == true && mounted) {
-      Navigator.of(context).pushNamedAndRemoveUntil('/', (route) => false);
+    if (shouldLogout != true) return;
+    try {
+      await AuthService().signOut();
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('No se pudo conectar. Revisa tu conexión')),
+      );
+      return;
     }
+    if (!mounted) return;
+    Navigator.of(context).pushNamedAndRemoveUntil('/login', (route) => false);
   }
 
   @override
@@ -142,6 +213,12 @@ class _EventsScreenState extends State<EventsScreen> {
         ),
         actions: [
           IconButton(
+            key: const Key('open_profile_button'),
+            icon: const Icon(Icons.account_circle_outlined),
+            tooltip: 'Mi perfil',
+            onPressed: _openProfile,
+          ),
+          IconButton(
             key: const Key('open_gallery_button'),
             icon: const Icon(Icons.palette_outlined),
             tooltip: 'Galería de componentes',
@@ -153,6 +230,9 @@ class _EventsScreenState extends State<EventsScreen> {
       body: EventsPage(
         user: widget.user,
         events: _visibleEvents,
+        isLoading: _isLoading,
+        errorMessage: _errorMessage,
+        onRetry: _loadEvents,
         selectedCategory: _selectedCategory,
         onCategoryChanged: (category) {
           setState(() => _selectedCategory = category);
@@ -162,6 +242,7 @@ class _EventsScreenState extends State<EventsScreen> {
         onNewEvent: _openNewEvent,
         onLogout: _confirmLogout,
         onOpenGallery: () => Navigator.of(context).pushNamed('/galeria'),
+        avatarUrl: _avatarUrl,
       ),
       bottomNavigationBar: widget.user.isAdmin
           ? SafeArea(

@@ -1,5 +1,6 @@
-import 'mock_users.dart';
 import '../models/event.dart';
+
+const mockOrganizationId = 'org-peewah-01';
 
 const defaultRegistrationFields = <RegistrationField>[
   RegistrationField(name: 'Nombre completo', required: true),
@@ -53,6 +54,9 @@ const defaultTasks = <EventTask>[
   ),
 ];
 
+/// Datos simulados iniciales. Solo EventsScreen los lee, una vez, al
+/// arrancar; desde ahí la lista vive en su estado y baja a las demás
+/// pantallas por el constructor. Ninguna pantalla modifica esta lista.
 final mockEvents = <Event>[
   Event(
     id: 'evt-congreso-2025',

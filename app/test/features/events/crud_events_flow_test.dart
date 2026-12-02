@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:app/data/mock_users.dart';
+import '../../helpers/fake_events_service.dart';
+import '../../helpers/fake_recommendations_service.dart';
+import '../../helpers/fake_suggested_dates_service.dart';
+import '../../helpers/test_users.dart';
 import 'package:app/data/mock_events.dart';
 import 'package:app/models/event.dart';
 import 'package:app/screens/events_screen.dart';
@@ -29,7 +32,7 @@ void main() {
     ]);
   });
 
-  group('Flujo en memoria: Crear, Editar y Eliminar eventos (F-02, F-07)', () {
+  group('Crear, editar y eliminar eventos con un servicio falso (F-02, F-07)', () {
     testWidgets('EventsScreen almacena la lista en su estado y refleja nuevo evento creado',
         (tester) async {
       tester.view.physicalSize = const Size(1200, 1000);
@@ -37,8 +40,13 @@ void main() {
       addTearDown(tester.view.resetPhysicalSize);
 
       await tester.pumpWidget(
-        const MaterialApp(
-          home: EventsScreen(user: mockAdminUser),
+        MaterialApp(
+          home: EventsScreen(
+            user: mockAdminUser,
+            service: FakeEventsService(mockEvents),
+            recommendationsService: FakeRecommendationsService(),
+            suggestedDatesService: FakeSuggestedDatesService(),
+          ),
         ),
       );
       await tester.pumpAndSettle();
@@ -60,6 +68,22 @@ void main() {
         find.byKey(const Key('event_attendees_input')),
         '150',
       );
+      await tester.pumpAndSettle();
+
+      // Ahora todos los campos son obligatorios: elige tipo, modalidad y fecha.
+      await tester.tap(find.byKey(const ValueKey('category-none')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Seminario').last);
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const ValueKey('modality-none')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Presencial').last);
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('event_date_field')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Aceptar'));
       await tester.pumpAndSettle();
 
       // Siguiente -> Paso 2
@@ -95,6 +119,21 @@ void main() {
       await tester.tap(nextRecButton);
       await tester.pumpAndSettle(const Duration(seconds: 1));
 
+      // Paso 3: decide la apertura y los tres recordatorios; sin eso no se
+      // avanza (F-06: solo se confirma con los tres pasos completos).
+      for (final key in [
+        'accept_apertura',
+        'accept_recordatorio_0',
+        'accept_recordatorio_1',
+        'accept_recordatorio_2',
+      ]) {
+        final accept = find.byKey(Key(key));
+        await tester.ensureVisible(accept);
+        await tester.pumpAndSettle();
+        await tester.tap(accept);
+        await tester.pumpAndSettle();
+      }
+
       // Siguiente -> Confirmación
       final nextTempButton = find.byKey(const Key('temporality_next_button'));
       await tester.ensureVisible(nextTempButton);
@@ -128,8 +167,13 @@ void main() {
       addTearDown(tester.view.resetPhysicalSize);
 
       await tester.pumpWidget(
-        const MaterialApp(
-          home: EventsScreen(user: mockAdminUser),
+        MaterialApp(
+          home: EventsScreen(
+            user: mockAdminUser,
+            service: FakeEventsService(mockEvents),
+            recommendationsService: FakeRecommendationsService(),
+            suggestedDatesService: FakeSuggestedDatesService(),
+          ),
         ),
       );
       await tester.pumpAndSettle();
@@ -190,8 +234,13 @@ void main() {
       addTearDown(tester.view.resetPhysicalSize);
 
       await tester.pumpWidget(
-        const MaterialApp(
-          home: EventsScreen(user: mockAdminUser),
+        MaterialApp(
+          home: EventsScreen(
+            user: mockAdminUser,
+            service: FakeEventsService(mockEvents),
+            recommendationsService: FakeRecommendationsService(),
+            suggestedDatesService: FakeSuggestedDatesService(),
+          ),
         ),
       );
       await tester.pumpAndSettle();
@@ -227,6 +276,54 @@ void main() {
       expect(find.text('0 eventos'), findsOneWidget);
       expect(find.text('Tu organización todavía no tiene eventos'), findsOneWidget);
       expect(find.text('Evento eliminado'), findsOneWidget);
+    });
+
+    testWidgets('Nuevo evento: no deja continuar con campos vacíos',
+        (tester) async {
+      tester.view.physicalSize = const Size(1200, 1000);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: EventsScreen(
+            user: mockAdminUser,
+            service: FakeEventsService(mockEvents),
+            recommendationsService: FakeRecommendationsService(),
+            suggestedDatesService: FakeSuggestedDatesService(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('new_event_button')));
+      await tester.pumpAndSettle();
+
+      // Pulsa Siguiente sin llenar nada
+      final saveButton = find.byKey(const Key('save_event_button'));
+      await tester.ensureVisible(saveButton);
+      await tester.pumpAndSettle();
+      await tester.tap(saveButton);
+      await tester.pumpAndSettle();
+
+      // Sigue en el paso 1 y cada campo muestra su error
+      expect(find.text('Describe el nuevo evento'), findsOneWidget);
+      expect(find.text('Escribe el nombre del evento'), findsOneWidget);
+      expect(find.text('Selecciona el tipo de evento'), findsOneWidget);
+      expect(find.text('Selecciona la modalidad'), findsOneWidget);
+      expect(
+        find.text('Escribe un número de asistentes mayor que cero'),
+        findsOneWidget,
+      );
+      expect(find.text('Selecciona la fecha del evento'), findsOneWidget);
+
+      // Al escribir el nombre, su error desaparece
+      await tester.enterText(
+        find.byKey(const Key('event_name_input')),
+        'Evento con nombre',
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Escribe el nombre del evento'), findsNothing);
     });
 
     testWidgets('Galería de componentes (/galeria) renderiza widgets reutilizables',
