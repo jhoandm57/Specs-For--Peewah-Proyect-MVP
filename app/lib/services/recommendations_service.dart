@@ -21,9 +21,14 @@ class RecommendationSuggestions {
   final EventRecommendation recommendation;
   final bool usesTypicalConfiguration;
 
+  /// Verdadero cuando no hubo ni eventos similares ni configuración típica:
+  /// los tres bloques llegan en blanco para llenarlos a mano.
+  final bool noSuggestions;
+
   const RecommendationSuggestions({
     required this.recommendation,
     required this.usesTypicalConfiguration,
+    this.noSuggestions = false,
   });
 }
 
@@ -43,15 +48,24 @@ class RecommendationsService {
       'block_origins(events(name, is_typical))';
 
   /// Devuelve las sugerencias del evento. Si ya tenían recomendación (la
-  /// persona volvió al paso 2), devuelve esa misma sin crear otra.
-  Future<RecommendationSuggestions> generate(Event event) async {
+  /// persona volvió al paso 2), devuelve esa misma sin crear otra. Con
+  /// `regenerate` borra la anterior y arma una nueva: se usa cuando la
+  /// persona cambió el tipo o la modalidad en el paso 1.
+  Future<RecommendationSuggestions> generate(
+    Event event, {
+    bool regenerate = false,
+  }) async {
     try {
-      final existing = await _client
-          .from('recommendations')
-          .select('id, recommendation_blocks($_blockColumns)')
-          .eq('event_id', event.id)
-          .maybeSingle();
-      if (existing != null) return _fromExisting(existing);
+      if (regenerate) {
+        await _client.from('recommendations').delete().eq('event_id', event.id);
+      } else {
+        final existing = await _client
+            .from('recommendations')
+            .select('id, recommendation_blocks($_blockColumns)')
+            .eq('event_id', event.id)
+            .maybeSingle();
+        if (existing != null) return _fromExisting(existing);
+      }
 
       final own = await _client
           .from('events')
@@ -63,18 +77,7 @@ class RecommendationsService {
       final similar = await _similarEvents(event, categoryId);
       final typical = await _typicalEvent(categoryId);
 
-      final drafts = _buildBlocks(similar, typical);
-      if (drafts.isEmpty) {
-        return const RecommendationSuggestions(
-          recommendation: EventRecommendation(
-            blocks: [],
-            dates: [],
-            simulated: false,
-          ),
-          usesTypicalConfiguration: false,
-        );
-      }
-      return await _save(event, drafts, similar.isEmpty);
+      return await _save(event, _buildBlocks(similar, typical));
     } catch (e) {
       throw _translate(e);
     }
@@ -120,11 +123,11 @@ class RecommendationsService {
     return RecommendationSuggestions(
       recommendation: recommendation,
       usesTypicalConfiguration: usesTypical,
+      noSuggestions: origins.isEmpty,
     );
   }
 
-  /// Eventos similares configurados, del más reciente al más antiguo. Si el
-  /// evento nació de uno base, ese va primero.
+  /// Eventos similares configurados, del más reciente al más antiguo.
   Future<List<_SourceEvent>> _similarEvents(
     Event event,
     Object? categoryId,
@@ -149,6 +152,7 @@ class RecommendationsService {
         _SourceEvent(
           id: row['id'] as String,
           name: row['name'] as String,
+          isTypical: false,
           blocks: EventCodes.rows(row['recommendations']).isEmpty
               ? const []
               : EventCodes.rows(
@@ -156,10 +160,6 @@ class RecommendationsService {
                 ).map(RecommendationBlock.fromMap).toList(),
         ),
     ];
-    final baseId = event.baseEventId;
-    if (baseId != null) {
-      sources.sort((a, b) => (a.id == baseId ? 0 : 1) - (b.id == baseId ? 0 : 1));
-    }
     return sources;
   }
 
@@ -170,7 +170,7 @@ class RecommendationsService {
         .select(
           'id, name, '
           'form_fields(name, is_required, sort_order), '
-          'activities(name, relative_day), '
+          'activities(name, relative_day, activity_time), '
           'tasks(name, days_before_due)',
         )
         .eq('category_id', categoryId as Object)
@@ -184,12 +184,15 @@ class RecommendationsService {
           b['sort_order'] as int? ?? 0,
         ),
       );
+    // Primero por día y, si empatan, por hora.
     final activities = EventCodes.rows(row['activities'])
-      ..sort(
-        (a, b) => (a['relative_day'] as int? ?? 0).compareTo(
+      ..sort((a, b) {
+        final byDay = (a['relative_day'] as int? ?? 0).compareTo(
           b['relative_day'] as int? ?? 0,
-        ),
-      );
+        );
+        if (byDay != 0) return byDay;
+        return '${a['activity_time']}'.compareTo('${b['activity_time']}');
+      });
     final tasks = EventCodes.rows(row['tasks'])
       ..sort(
         (a, b) => (b['days_before_due'] as int? ?? 0).compareTo(
@@ -209,6 +212,7 @@ class RecommendationsService {
     return _SourceEvent(
       id: row['id'] as String,
       name: row['name'] as String,
+      isTypical: true,
       blocks: [
         block(RecommendationBlockType.formulario, [
           for (final f in fields)
@@ -225,33 +229,40 @@ class RecommendationsService {
     );
   }
 
-  /// Por cada tipo de bloque toma el contenido del evento similar más
-  /// reciente que lo usó; si ninguno, el del evento típico.
+  /// Arma siempre los tres bloques. Por cada tipo, el contenido sale del
+  /// evento similar más reciente que lo usó, y como origen se anotan todos
+  /// los similares que lo usaron. Si ninguno lo usó, sale del evento típico;
+  /// si tampoco hay típico, el bloque queda en blanco.
   List<_BlockDraft> _buildBlocks(
     List<_SourceEvent> similar,
     _SourceEvent? typical,
   ) {
-    final drafts = <_BlockDraft>[];
-    for (final type in RecommendationBlockType.values) {
-      _BlockDraft? draft;
-      for (final source in [...similar, ?typical]) {
-        final block = source.blocks
-            .where((b) => b.type == type && b.currentItems.isNotEmpty)
-            .firstOrNull;
-        if (block != null) {
-          draft = _BlockDraft(type, block.currentItems, source);
-          break;
-        }
-      }
-      if (draft != null) drafts.add(draft);
+    List<String> itemsOf(_SourceEvent source, RecommendationBlockType type) {
+      final block = source.blocks.where((b) => b.type == type).firstOrNull;
+      return block?.currentItems ?? const [];
     }
-    return drafts;
+
+    return [
+      for (final type in RecommendationBlockType.values)
+        () {
+          final origins = [
+            for (final source in similar)
+              if (itemsOf(source, type).isNotEmpty) source,
+          ];
+          if (origins.isNotEmpty) {
+            return _BlockDraft(type, itemsOf(origins.first, type), origins);
+          }
+          if (typical != null && itemsOf(typical, type).isNotEmpty) {
+            return _BlockDraft(type, itemsOf(typical, type), [typical]);
+          }
+          return _BlockDraft(type, const [], const []);
+        }(),
+    ];
   }
 
   Future<RecommendationSuggestions> _save(
     Event event,
     List<_BlockDraft> drafts,
-    bool usesTypical,
   ) async {
     // La recomendación y sus bloques quedan guardados como pendientes antes
     // de mostrarse (AD-07).
@@ -279,12 +290,19 @@ class RecommendationsService {
       for (final b in blocks) EventCodes.blockType(b['type'] as String?): b['id'] as String,
     };
 
-    await _client
-        .from('block_origins')
-        .insert([
-          for (final d in drafts)
-            {'block_id': idByType[d.type], 'event_id': d.source.id},
-        ]);
+    final origins = [
+      for (final d in drafts)
+        for (final source in d.origins)
+          {'block_id': idByType[d.type], 'event_id': source.id},
+    ];
+    if (origins.isNotEmpty) {
+      await _client.from('block_origins').insert(origins);
+    }
+
+    final withOrigins = drafts.where((d) => d.origins.isNotEmpty);
+    final usesTypical =
+        withOrigins.isNotEmpty &&
+        withOrigins.every((d) => d.origins.every((o) => o.isTypical));
 
     return RecommendationSuggestions(
       recommendation: EventRecommendation(
@@ -296,13 +314,14 @@ class RecommendationsService {
               type: d.type,
               decision: RecommendationDecision.pendiente,
               suggestedItems: d.items,
-              originEvents: [d.source.name],
+              originEvents: [for (final o in d.origins) o.name],
             ),
         ],
         dates: const [],
         simulated: false,
       ),
       usesTypicalConfiguration: usesTypical,
+      noSuggestions: withOrigins.isEmpty,
     );
   }
 
@@ -320,11 +339,13 @@ class RecommendationsService {
 class _SourceEvent {
   final String id;
   final String name;
+  final bool isTypical;
   final List<RecommendationBlock> blocks;
 
   const _SourceEvent({
     required this.id,
     required this.name,
+    required this.isTypical,
     required this.blocks,
   });
 }
@@ -332,7 +353,7 @@ class _SourceEvent {
 class _BlockDraft {
   final RecommendationBlockType type;
   final List<String> items;
-  final _SourceEvent source;
+  final List<_SourceEvent> origins;
 
-  const _BlockDraft(this.type, this.items, this.source);
+  const _BlockDraft(this.type, this.items, this.origins);
 }

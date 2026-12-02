@@ -18,6 +18,9 @@ class FakeRecommendationsService implements RecommendationsService {
   bool failSave;
 
   int generateCalls = 0;
+
+  /// Valor de `regenerate` de cada llamada a `generate`, en orden.
+  final List<bool> regenerateFlags = [];
   final List<RecommendationBlock> saved = [];
 
   FakeRecommendationsService({
@@ -28,22 +31,37 @@ class FakeRecommendationsService implements RecommendationsService {
   });
 
   @override
-  Future<RecommendationSuggestions> generate(Event event) async {
+  Future<RecommendationSuggestions> generate(
+    Event event, {
+    bool regenerate = false,
+  }) async {
     generateCalls++;
+    regenerateFlags.add(regenerate);
     if (failLoad) {
       throw const RecommendationsServiceException(RecommendationsError.network);
     }
+    final source = typicalRecommendation(event.category).blocks;
     if (empty) {
-      return const RecommendationSuggestions(
+      // Sin similares ni típica: los tres bloques llegan en blanco.
+      return RecommendationSuggestions(
         recommendation: EventRecommendation(
-          blocks: [],
-          dates: [],
+          id: 'rec-1',
+          blocks: [
+            for (final block in source)
+              RecommendationBlock(
+                id: 'block-${block.type.name}',
+                type: block.type,
+                decision: RecommendationDecision.pendiente,
+                suggestedItems: const [],
+              ),
+          ],
+          dates: const [],
           simulated: false,
         ),
         usesTypicalConfiguration: false,
+        noSuggestions: true,
       );
     }
-    final source = typicalRecommendation(event.category).blocks;
     return RecommendationSuggestions(
       recommendation: EventRecommendation(
         id: 'rec-1',
@@ -56,7 +74,7 @@ class FakeRecommendationsService implements RecommendationsService {
               suggestedItems: block.suggestedItems,
               originEvents: typical
                   ? block.originEvents
-                  : const ['Evento similar de prueba'],
+                  : const ['Congreso 2024', 'Congreso 2025'],
             ),
         ],
         dates: const [],

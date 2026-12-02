@@ -150,6 +150,7 @@ class EventsService {
           .update({
             'name': event.name,
             'category_id': category['id'],
+            'base_event_id': event.baseEventId,
             'modality': EventCodes.modalityValue(event.modality),
             'estimated_size': event.estimatedAttendees,
             'event_date': _dateValue(event.date),

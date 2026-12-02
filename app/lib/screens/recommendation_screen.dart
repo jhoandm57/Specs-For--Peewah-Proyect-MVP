@@ -24,6 +24,10 @@ class RecommendationScreen extends StatefulWidget {
 
   /// Servicio que busca y guarda las sugerencias. Si no llega, se usa el real.
   final RecommendationsService? service;
+
+  /// Verdadero cuando la persona cambió el tipo o la modalidad al volver al
+  /// paso 1: las sugerencias guardadas ya no sirven y se arman de nuevo.
+  final bool regenerate;
   final ValueChanged<Event>? onEventCreated;
 
   const RecommendationScreen({
@@ -33,6 +37,7 @@ class RecommendationScreen extends StatefulWidget {
     required this.history,
     this.baseEvent,
     this.service,
+    this.regenerate = false,
     this.onEventCreated,
   });
 
@@ -45,6 +50,10 @@ class _RecommendationScreenState extends State<RecommendationScreen> {
       widget.service ?? RecommendationsService();
   var _loading = true;
   var _usesTypicalConfiguration = false;
+  var _noSuggestions = false;
+  // Solo la primera búsqueda arma las sugerencias de nuevo; un reintento
+  // no debe borrar las decisiones ya tomadas.
+  late var _regenerate = widget.regenerate;
   var _showMissingDecisions = false;
   var _blocks = <RecommendationBlock>[];
   String? _recommendationId;
@@ -63,12 +72,17 @@ class _RecommendationScreenState extends State<RecommendationScreen> {
       _loadError = null;
     });
     try {
-      final suggestions = await _service.generate(widget.draft);
+      final suggestions = await _service.generate(
+        widget.draft,
+        regenerate: _regenerate,
+      );
       if (!mounted) return;
       setState(() {
+        _regenerate = false;
         _recommendationId = suggestions.recommendation.id;
         _blocks = suggestions.recommendation.blocks;
         _usesTypicalConfiguration = suggestions.usesTypicalConfiguration;
+        _noSuggestions = suggestions.noSuggestions;
         _loading = false;
       });
     } catch (_) {
@@ -246,6 +260,7 @@ class _RecommendationScreenState extends State<RecommendationScreen> {
         categoryLabel: widget.draft.category.label,
         loading: _loading,
         usesTypicalConfiguration: _usesTypicalConfiguration,
+        noSuggestions: _noSuggestions,
         showMissingDecisions: _showMissingDecisions,
         blocks: _blocks,
         errorMessage: _loadError,

@@ -15,6 +15,10 @@ class RecommendationPage extends StatelessWidget {
   final String categoryLabel;
   final bool loading;
   final bool usesTypicalConfiguration;
+
+  /// Sin eventos similares ni configuración típica: los bloques llegan en
+  /// blanco y se avisa.
+  final bool noSuggestions;
   final bool showMissingDecisions;
   final List<RecommendationBlock> blocks;
 
@@ -37,6 +41,7 @@ class RecommendationPage extends StatelessWidget {
     required this.categoryLabel,
     required this.loading,
     required this.usesTypicalConfiguration,
+    this.noSuggestions = false,
     required this.showMissingDecisions,
     required this.blocks,
     this.errorMessage,
@@ -97,12 +102,16 @@ class RecommendationPage extends StatelessWidget {
                   const _LoadingState()
                 else if (errorMessage != null)
                   _ErrorState(message: errorMessage!, onRetry: onRetry)
-                else if (blocks.isEmpty)
-                  const _Notice(
-                    key: Key('no_suggestions_message'),
-                    text: 'No hay sugerencias para este tipo de evento',
-                  )
                 else ...[
+                  if (noSuggestions) ...[
+                    const _Notice(
+                      key: Key('no_suggestions_message'),
+                      text:
+                          'No hay sugerencias para este tipo de evento. '
+                          'Llena los bloques a mano.',
+                    ),
+                    const SizedBox(height: 16),
+                  ],
                   if (usesTypicalConfiguration) ...[
                     _Notice(
                       key: const Key('typical_configuration_notice'),

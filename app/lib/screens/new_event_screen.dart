@@ -209,6 +209,12 @@ class _NewEventScreenState extends State<NewEventScreen> {
 
     try {
       final created = _createdEvent;
+      // Si cambió el tipo o la modalidad, las sugerencias guardadas ya no
+      // corresponden al evento y el paso 2 las arma de nuevo.
+      final regenerate =
+          created != null &&
+          (created.category != draft.category ||
+              created.modality != draft.modality);
       final saved = created == null
           ? await _service.createEvent(widget.user, draft)
           : await _service.updateEvent(
@@ -218,6 +224,9 @@ class _NewEventScreenState extends State<NewEventScreen> {
                 modality: draft.modality,
                 estimatedAttendees: draft.estimatedAttendees,
                 date: draft.date,
+                baseEventId: draft.baseEventId,
+                baseEventName: _baseEvent?.name,
+                clearBase: _baseEvent == null,
               ),
             );
       if (!mounted) return;
@@ -225,7 +234,7 @@ class _NewEventScreenState extends State<NewEventScreen> {
         _createdEvent = saved;
         _isSaving = false;
       });
-      _goToRecommendations(saved);
+      _goToRecommendations(saved, regenerate: regenerate);
     } catch (_) {
       if (!mounted) return;
       // Los datos escritos se conservan para poder reintentar.
@@ -236,7 +245,7 @@ class _NewEventScreenState extends State<NewEventScreen> {
     }
   }
 
-  void _goToRecommendations(Event saved) {
+  void _goToRecommendations(Event saved, {required bool regenerate}) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => RecommendationScreen(
@@ -246,6 +255,7 @@ class _NewEventScreenState extends State<NewEventScreen> {
           // Solo viaja hasta el paso 3, que todavía usa el historial.
           history: widget.events,
           service: widget.recommendationsService,
+          regenerate: regenerate,
           onEventCreated: widget.onEventCreated,
         ),
       ),

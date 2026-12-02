@@ -59,26 +59,30 @@ void main() {
     });
   });
 
-  Widget screen(FakeRecommendationsService service) => MaterialApp(
+  Widget screen(
+    FakeRecommendationsService service, {
+    bool regenerate = false,
+  }) => MaterialApp(
     home: RecommendationScreen(
       user: mockAdminUser,
       draft: _draft(EventCategory.taller, EventModality.presencial),
       history: mockEvents,
       service: service,
+      regenerate: regenerate,
     ),
   );
 
-  testWidgets('CA-1: con eventos similares no sale el aviso de configuración típica', (
+  testWidgets('CA-1: con eventos similares cada bloque dice de cuáles salió', (
     tester,
   ) async {
     await tester.pumpWidget(screen(FakeRecommendationsService(typical: false)));
     await tester.pumpAndSettle();
 
     expect(find.byKey(const Key('typical_configuration_notice')), findsNothing);
-    expect(find.byKey(const Key('accept_formulario')), findsOneWidget);
+    expect(find.text('Basado en: Congreso 2024, Congreso 2025'), findsNWidgets(3));
   });
 
-  testWidgets('CA-4: cada decisión se guarda en el servicio', (tester) async {
+  testWidgets('Regla: cada decisión se guarda en el servicio', (tester) async {
     final service = FakeRecommendationsService();
     await tester.pumpWidget(screen(service));
     await tester.pumpAndSettle();
@@ -92,7 +96,7 @@ void main() {
     expect(service.saved.last.id, 'block-cronograma');
   });
 
-  testWidgets('CA-6: si no se puede guardar la decisión, el bloque no cambia', (
+  testWidgets('Si no se puede guardar la decisión, el bloque no cambia', (
     tester,
   ) async {
     await tester.pumpWidget(screen(FakeRecommendationsService(failSave: true)));
@@ -105,7 +109,7 @@ void main() {
     expect(find.text('Decide qué haces con los tres bloques'), findsOneWidget);
   });
 
-  testWidgets('CA-7: error al buscar las sugerencias y reintento', (
+  testWidgets('CA-8: sin conexión muestra el error y deja reintentar', (
     tester,
   ) async {
     final service = FakeRecommendationsService(failLoad: true);
@@ -122,17 +126,51 @@ void main() {
     expect(service.generateCalls, 2);
   });
 
-  testWidgets('CA-8: sin sugerencias muestra el mensaje', (tester) async {
-    await tester.pumpWidget(screen(FakeRecommendationsService(empty: true)));
+  testWidgets('Estado vacío: avisa y deja los tres bloques en blanco', (
+    tester,
+  ) async {
+    final service = FakeRecommendationsService(empty: true);
+    await tester.pumpWidget(screen(service));
     await tester.pumpAndSettle();
 
-    expect(
-      find.text('No hay sugerencias para este tipo de evento'),
-      findsOneWidget,
-    );
+    expect(find.byKey(const Key('no_suggestions_message')), findsOneWidget);
+    expect(find.byKey(const Key('accept_formulario')), findsOneWidget);
+    expect(find.byKey(const Key('accept_cronograma')), findsOneWidget);
+    expect(find.byKey(const Key('accept_tareas')), findsOneWidget);
+
+    // Los bloques en blanco también se pueden editar.
+    await _tapKey(tester, 'edit_formulario');
+    await _tapKey(tester, 'add_item_button');
+    await tester.enterText(find.byType(TextFormField).last, 'Nombre (obligatorio)');
+    await _tapKey(tester, 'save_block_button');
+    expect(_decisionOf(tester, 'formulario'), 'Editado');
+    expect(service.saved.single.finalItems, ['Nombre (obligatorio)']);
   });
 
-  testWidgets('CA-2: mientras busca muestra "Buscando eventos similares…"', (
+  testWidgets('Si cambió el tipo o la modalidad, pide regenerar las sugerencias', (
+    tester,
+  ) async {
+    final service = FakeRecommendationsService();
+    await tester.pumpWidget(screen(service, regenerate: true));
+    await tester.pumpAndSettle();
+
+    expect(service.regenerateFlags, [true]);
+  });
+
+  testWidgets('Un reintento tras fallar sigue pidiendo regenerar (aún no se armó nada)', (
+    tester,
+  ) async {
+    final service = FakeRecommendationsService(failLoad: true);
+    await tester.pumpWidget(screen(service, regenerate: true));
+    await tester.pumpAndSettle();
+
+    service.failLoad = false;
+    await _tapKey(tester, 'recommendation_retry_button');
+
+    expect(service.regenerateFlags, [true, true]);
+  });
+
+  testWidgets('Estado cargando: muestra "Buscando eventos similares…"', (
     tester,
   ) async {
     await tester.pumpWidget(screen(FakeRecommendationsService()));
@@ -185,7 +223,7 @@ void main() {
     await _tapKey(tester, 'accept_tareas');
     expect(_decisionOf(tester, 'tareas'), 'Aceptado');
 
-    // CA-6: el detalle muestra las tres decisiones.
+    // Las decisiones siguen hasta la confirmación.
     await _tapKey(tester, 'recommendation_next_button');
     expect(find.text('Paso 3 de 3 · Fechas sugeridas'), findsOneWidget);
 
@@ -195,7 +233,8 @@ void main() {
     expect(find.text('Confirmar evento'), findsWidgets);
     await _tapKey(tester, 'confirm_event_button');
 
-    // CA-6: el evento entregado guarda las tres decisiones.
+    // El evento entregado trae las tres decisiones (CA-6 se completa al
+    // consultar el evento, en F-07).
     expect(delivered, isNotNull);
     final decisions = {
       for (final block in delivered!.recommendation.blocks)
