@@ -3,10 +3,10 @@ import 'package:flutter/material.dart';
 import '../components/confirm_dialog.dart';
 import '../components/primary_button.dart';
 import '../models/auth_user.dart';
-import '../data/mock_events.dart';
 import '../models/event.dart';
 import '../pages/events_page.dart';
 import '../services/auth_service.dart';
+import '../services/events_service.dart';
 import 'event_detail_screen.dart';
 import 'new_event_screen.dart';
 
@@ -16,25 +16,46 @@ import 'new_event_screen.dart';
 /// (crear, editar y eliminar) por las funciones que les entrega.
 class EventsScreen extends StatefulWidget {
   final AuthUser user;
+  final EventsService? service;
 
-  const EventsScreen({super.key, required this.user});
+  const EventsScreen({super.key, required this.user, this.service});
 
   @override
   State<EventsScreen> createState() => _EventsScreenState();
 }
 
 class _EventsScreenState extends State<EventsScreen> {
+  late final EventsService _service = widget.service ?? EventsService();
   EventCategory? _selectedCategory;
-  late List<Event> _events;
+  List<Event> _events = [];
+  bool _isLoading = true;
+  String? _errorMessage;
 
   @override
   void initState() {
     super.initState();
-    // Copia una sola vez los datos simulados de la organización. Desde aquí
-    // la lista solo vive en este estado; ninguna otra pantalla la modifica.
-    _events = List<Event>.from(
-      mockEvents.where((e) => e.organizationId == widget.user.organizationId),
-    );
+    _loadEvents();
+  }
+
+  Future<void> _loadEvents() async {
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+    });
+    try {
+      final events = await _service.fetchEvents(widget.user);
+      if (!mounted) return;
+      setState(() {
+        _events = events;
+        _isLoading = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _isLoading = false;
+        _errorMessage = 'No se pudieron cargar los eventos';
+      });
+    }
   }
 
   List<Event> get _visibleEvents {
@@ -84,6 +105,7 @@ class _EventsScreenState extends State<EventsScreen> {
         builder: (_) => EventDetailScreen(
           event: event,
           user: widget.user,
+          service: _service,
           // La lista baja por el constructor, por si se usa el evento como
           // base. Va como copia de solo lectura: solo esta Screen la cambia.
           events: List.unmodifiable(_events),
@@ -174,6 +196,9 @@ class _EventsScreenState extends State<EventsScreen> {
       body: EventsPage(
         user: widget.user,
         events: _visibleEvents,
+        isLoading: _isLoading,
+        errorMessage: _errorMessage,
+        onRetry: _loadEvents,
         selectedCategory: _selectedCategory,
         onCategoryChanged: (category) {
           setState(() => _selectedCategory = category);

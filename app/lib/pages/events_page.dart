@@ -14,6 +14,9 @@ import '../components/surface_card.dart';
 class EventsPage extends StatelessWidget {
   final AuthUser user;
   final List<Event> events;
+  final bool isLoading;
+  final String? errorMessage;
+  final Function() onRetry;
   final EventCategory? selectedCategory;
   final ValueChanged<EventCategory?> onCategoryChanged;
   final ValueChanged<Event> onEventTap;
@@ -26,6 +29,9 @@ class EventsPage extends StatelessWidget {
     super.key,
     required this.user,
     required this.events,
+    required this.isLoading,
+    required this.errorMessage,
+    required this.onRetry,
     required this.selectedCategory,
     required this.onCategoryChanged,
     required this.onEventTap,
@@ -93,7 +99,22 @@ class EventsPage extends StatelessWidget {
                   onChanged: onCategoryChanged,
                 ),
                 const SizedBox(height: 18),
-                if (events.isEmpty)
+                if (isLoading)
+                  const _LoadingEvents()
+                else if (errorMessage != null)
+                  EmptyState(
+                    key: const Key('events_error_state'),
+                    icon: Icons.cloud_off_outlined,
+                    title: errorMessage!,
+                    message: 'Revisa tu conexión e inténtalo otra vez.',
+                    action: PrimaryButton(
+                      buttonKey: const Key('retry_events_button'),
+                      onPressed: onRetry,
+                      icon: Icons.refresh_rounded,
+                      label: 'Reintentar',
+                    ),
+                  )
+                else if (events.isEmpty)
                   EmptyState(
                     icon: Icons.event_busy_outlined,
                     title: selectedCategory == null
@@ -119,7 +140,6 @@ class EventsPage extends StatelessWidget {
                     onUseAsBase: onUseAsBase,
                   ),
                 const SizedBox(height: 24),
-                const _SimulationNote(),
               ],
             ),
           ),
@@ -331,34 +351,25 @@ class _EventsGrid extends StatelessWidget {
   }
 }
 
-class _SimulationNote extends StatelessWidget {
-  const _SimulationNote();
+class _LoadingEvents extends StatelessWidget {
+  const _LoadingEvents();
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      decoration: BoxDecoration(
-        color: AppColors.gray100,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: AppColors.gray200),
-      ),
-      child: const Row(
-        children: [
-          Icon(Icons.info_outline_rounded, size: 17, color: AppColors.gray600),
-          SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              'Pantallas con datos simulados. La creación y persistencia de eventos se conectan en la siguiente iteración.',
-              style: TextStyle(
-                color: AppColors.gray600,
-                fontSize: 11.5,
-                height: 1.4,
-              ),
+    return const Padding(
+      key: Key('events_loading_state'),
+      padding: EdgeInsets.symmetric(vertical: 48),
+      child: Center(
+        child: Column(
+          children: [
+            CircularProgressIndicator(),
+            SizedBox(height: 14),
+            Text(
+              'Cargando eventos…',
+              style: TextStyle(color: AppColors.gray600, fontSize: 13),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
