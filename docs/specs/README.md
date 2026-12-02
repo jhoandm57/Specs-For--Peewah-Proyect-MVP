@@ -15,4 +15,3 @@ Actualizado: 2026-12-02 · Basadas en prd 0.2.0, requisitos 0.4.0, architectural
 ## Avance
 
 - Implementadas: 9 de 9 (F-03 a F-06 y F-08 contra Supabase; F-08 envía con EmailJS).
-- Aprobadas: 0 de 9.
