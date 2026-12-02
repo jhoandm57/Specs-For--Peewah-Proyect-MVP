@@ -58,3 +58,18 @@ anteriores: léelos antes de proponer o escribir código.
 Para implementar una funcionalidad, lee su spec y las invariantes de la spine que toca.
 Al terminarla, cambia su `estado` a `implementada` y actualiza el índice.
 Si un cambio contradice uno de estos documentos, dilo antes de hacerlo; no lo cambies en silencio.
+
+
+## Base de datos
+
+- El modelo de datos está en docs/modelo.md. Es la fuente
+  de verdad de las tablas, las columnas y las relaciones.
+- Las tablas se crean con migraciones del CLI de Supabase,
+  en supabase/migrations/. Nunca se editan a mano en el
+  dashboard.
+- Una migración que ya se subió no se edita: se crea otra.
+- Tablas en plural; tablas y columnas en inglés y snake_case.
+- Toda llave primaria es id uuid default gen_random_uuid().
+- Cada tabla nueva lleva su permiso, después del create table:
+  grant select, insert, update, delete on <tabla>
+  to anon, authenticated;
