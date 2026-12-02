@@ -1,12 +1,10 @@
 import 'package:flutter/material.dart';
 
-import '../data/mock_users.dart';
-import '../models/auth_user.dart';
-import 'events_screen.dart';
-import '../pages/login_page.dart';
+import 'package:app/pages/login_page.dart';
+import 'package:app/services/auth_service.dart';
+import 'package:app/utils/auth_messages.dart';
 
-/// Screen anfitriona del inicio de sesión (F-01).
-/// El estado del formulario vive aquí y la página reporta los cambios.
+/// Inicio de sesión con Supabase Auth (F-01); guarda el formulario y el estado de carga.
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
 
@@ -15,30 +13,33 @@ class LoginScreen extends StatefulWidget {
 }
 
 class _LoginScreenState extends State<LoginScreen> {
+  final AuthService _authService = AuthService();
   String _email = '';
   String _password = '';
   bool _obscurePassword = true;
+  bool _isLoading = false;
+  String? _errorMessage;
 
-  AuthUser _userForEmail(String email) {
-    return email.trim().toLowerCase() == 'colab@peewah.co'
-        ? mockCollaboratorUser
-        : mockAdminUser;
-  }
-
-  void _openEvents(AuthUser user) {
-    Navigator.of(context).pushReplacement(
-      MaterialPageRoute<void>(builder: (_) => EventsScreen(user: user)),
-    );
-  }
-
-  void _onLogin() {
-    _openEvents(_userForEmail(_email));
-  }
-
-  void _onQuickLogin(UserRole role) {
-    _openEvents(
-      role == UserRole.colaborador ? mockCollaboratorUser : mockAdminUser,
-    );
+  Future<void> _onLogin() async {
+    if (_email.trim().isEmpty || _password.isEmpty) {
+      setState(() => _errorMessage = 'Escribe tu correo y tu contraseña');
+      return;
+    }
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+    });
+    try {
+      final user = await _authService.signIn(_email, _password);
+      if (!mounted) return;
+      Navigator.of(context).pushReplacementNamed('/eventos', arguments: user);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _isLoading = false;
+        _errorMessage = authErrorMessage(e);
+      });
+    }
   }
 
   @override
@@ -48,13 +49,15 @@ class _LoginScreenState extends State<LoginScreen> {
         email: _email,
         password: _password,
         obscurePassword: _obscurePassword,
+        isLoading: _isLoading,
+        errorMessage: _errorMessage,
         onEmailChanged: (value) => setState(() => _email = value),
         onPasswordChanged: (value) => setState(() => _password = value),
         onTogglePassword: () {
           setState(() => _obscurePassword = !_obscurePassword);
         },
         onLogin: _onLogin,
-        onQuickLogin: _onQuickLogin,
+        onRegister: () => Navigator.of(context).pushNamed('/registro'),
       ),
     );
   }

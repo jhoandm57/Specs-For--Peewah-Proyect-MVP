@@ -1,11 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show Supabase;
 
-import 'theme/app_theme.dart';
-import 'screens/login_screen.dart';
-import 'screens/gallery_screen.dart';
-import 'screens/event_card_preview_screen.dart';
+import 'package:app/models/auth_user.dart';
+import 'package:app/screens/event_card_preview_screen.dart';
+import 'package:app/screens/events_screen.dart';
+import 'package:app/screens/gallery_screen.dart';
+import 'package:app/screens/login_screen.dart';
+import 'package:app/screens/profile_screen.dart';
+import 'package:app/screens/register_screen.dart';
+import 'package:app/screens/start_screen.dart';
+import 'package:app/theme/app_theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -36,7 +41,15 @@ class PeewahApp extends StatelessWidget {
       ],
       initialRoute: '/',
       routes: {
-        '/': (context) => const LoginScreen(),
+        '/': (context) => const StartScreen(),
+        '/login': (context) => const LoginScreen(),
+        '/registro': (context) => const RegisterScreen(),
+        '/eventos': (context) => EventsScreen(
+          user: ModalRoute.of(context)!.settings.arguments as AuthUser,
+        ),
+        '/perfil': (context) => ProfileScreen(
+          user: ModalRoute.of(context)!.settings.arguments as AuthUser,
+        ),
         '/galeria': (context) => const GalleryScreen(),
         '/vista-previa/tarjeta': (_) => const EventCardPreview(),
       },
