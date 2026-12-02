@@ -1,9 +1,9 @@
 ---
 id: F-04
 titulo: Revisar los bloques sugeridos
-version: 0.2.0
-fecha: 2026-11-06
-estado: borrador
+version: 0.3.0
+fecha: 2026-12-02
+estado: implementada
 autores: [Juan Felipe Castro Reyes]
 requisitos: [RF-06, RF-07, RF-08, RF-09, RF-10, RF-15, RNF-03]
 depende_de: [F-03]
@@ -33,7 +33,8 @@ En el paso 2, el administrador recibe un formulario de inscripción, un cronogra
 ## Reglas
 
 - Las sugerencias solo usan eventos de la organización del usuario con sesión.
-- Un evento es similar si tiene el mismo tipo y la misma modalidad que el nuevo.
+- Un evento es similar si tiene el mismo tipo y la misma modalidad que el nuevo. El tamaño estimado no cuenta.
+- Si el administrador vuelve al paso 1 y cambia el tipo o la modalidad, las sugerencias se arman de nuevo y se descartan las decisiones anteriores.
 - Cada bloque sugerido se guarda con decisión pendiente antes de mostrarse; la decisión del administrador lo actualiza.
 - Se conserva lo que sugirió el sistema y, aparte, el contenido que quedó tras editarlo.
 - No se avanza al paso 3 sin una decisión en los tres bloques.
@@ -70,11 +71,12 @@ En el paso 2, el administrador recibe un formulario de inscripción, un cronogra
 
 ## Preguntas abiertas
 
-- ¿El tamaño estimado también debe contar para decir que dos eventos son similares (por ejemplo, ±50 %)?
 - ¿Cuál es la estructura mínima de campos del formulario de inscripción? (viene del PRD)
 - ¿Cómo se pondera una edición parcial frente a aceptar el bloque intacto? (viene del PRD)
+- ¿Cómo llegan el día, la hora, el responsable y el plazo de cada actividad y tarea desde el evento similar hasta la confirmación (F-06)? Hoy los bloques guardan solo el texto de cada elemento.
 
 ## Historial
 
+- 0.3.0 · 2026-12-02 · Implementada contra Supabase. Se aclara que el tamaño no cuenta para la similitud y que cambiar el tipo o la modalidad regenera las sugerencias; se agrega la pregunta sobre los datos de actividades y tareas.
 - 0.2.0 · 2026-11-06 · Cita RF-15 (antes RNF-06), por requisitos 0.2.0.
 - 0.1.0 · 2026-11-06 · Primera versión.

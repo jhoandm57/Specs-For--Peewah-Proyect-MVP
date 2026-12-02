@@ -17,26 +17,28 @@ El paso 2 del asistente deja de usar `suggestBlocks` y `typicalRecommendation`. 
 
 - Un evento típico por categoría: `is_typical = true`, `organization_id` nulo, con sus filas en `form_fields`, `activities` y `tasks`. Los carga el `supabase/seed.sql`.
 - Para probar el camino normal, al menos un evento `configured` de la organización de prueba con su recomendación y bloques decididos.
+- Todo esto lo carga el `supabase/seed.sql`.
 - Ninguna migración nueva.
 
 ## Piezas
 
 - `lib/services/recommendations_service.dart` · **nueva** · servicio. (T-18, T-19)
-  - `generate(Event event) → Future<RecommendationSuggestions>`:
-    1. Si el evento ya tiene `recommendations`, la devuelve (`event_id` es único), así reintentar o volver no duplica.
+  - `generate(Event event, {bool regenerate = false}) → Future<RecommendationSuggestions>`:
+    1. Con `regenerate`, borra la recomendación del evento (sus bloques y orígenes se borran en cascada) y sigue. Sin él, si el evento ya tiene `recommendations`, la devuelve (`event_id` es único), así reintentar o volver no duplica.
     2. Busca eventos `configured` de la organización, de la misma categoría y modalidad, distintos del actual, del más reciente al más antiguo.
-    3. Con el primero, arma cada bloque con su contenido final (`final_content` si el bloque se aceptó o editó, si no `suggested_content`).
-    4. Sin similares, arma los bloques con el evento típico de la categoría y marca `usesTypicalConfiguration`.
-    5. Inserta `recommendations`, los tres `recommendation_blocks` en `pending` y `block_origins`, y devuelve el resultado.
+    3. Arma siempre los tres bloques. El contenido de cada uno sale del evento similar más reciente que lo usó (`final_content` si el bloque se aceptó o editó, si no `suggested_content`; un bloque rechazado no cuenta). Como origen se anotan todos los similares que lo usaron.
+    4. Si ningún similar usó un bloque, sale del evento típico de la categoría. Si tampoco hay típico, el bloque queda en blanco.
+    5. `usesTypicalConfiguration` es verdadero cuando todos los bloques con origen vienen del evento típico, y `noSuggestions` cuando ningún bloque tiene origen.
+    6. Inserta `recommendations`, los tres `recommendation_blocks` en `pending` y los `block_origins`, y devuelve el resultado.
   - `saveDecision(RecommendationBlock block, AuthUser user) → Future<void>`: el bloque ya trae la decisión aplicada; guarda `decision`, `final_content`, `decided_by` (el miembro) y `decided_at`.
   - Los errores salen como `RecommendationsServiceException` con `network`, `notFound` y `unknown`.
-- `lib/models/event.dart` · **cambia** · `RecommendationBlock.id` y `EventRecommendation.id` (las filas de Supabase) y `Event.baseEventId`. `RecommendationSuggestions` (la recomendación y si es configuración típica) vive en `recommendations_service.dart`. (T-18)
+- `lib/models/event.dart` · **cambia** · `RecommendationBlock.id` y `EventRecommendation.id` (las filas de Supabase). `Event.baseEventId` y `EventDraft` se agregaron en T-15. `RecommendationSuggestions` (la recomendación, si es configuración típica y si no hay sugerencias) vive en `recommendations_service.dart`. (T-18)
 - `lib/screens/recommendation_screen.dart` · **cambia** · Screen. Dueña de los bloques, de la carga y del error; carga con `generate`, guarda cada decisión con `saveDecision`. Salen `searchDelay` y `suggestBlocks`. `history` ya no sirve para las sugerencias: solo se pasa al paso 3, que todavía calcula sus fechas con él. (T-20)
-- `lib/pages/recommendation_page.dart` · **cambia** · Page. Recibe `errorMessage` y `onRetry` y los dibuja. (T-20)
+- `lib/pages/recommendation_page.dart` · **cambia** · Page. Recibe `errorMessage`, `saveError`, `noSuggestions` y `onRetry` y los dibuja. (T-20)
 
 ## Estado
 
-- `_RecommendationScreenState`: `_loading`, `_errorMessage`, `_usesTypicalConfiguration`, `_blocks` y `_showMissingDecisions`. `_loadSuggestions()` los cambia con `setState` y `if (!mounted) return;` después de cada `await`.
+- `_RecommendationScreenState`: `_loading`, `_loadError`, `_saveError`, `_recommendationId`, `_usesTypicalConfiguration`, `_noSuggestions`, `_blocks` y `_showMissingDecisions`. Recibe `regenerate` de `NewEventScreen`: solo la primera búsqueda con éxito regenera. `_loadSuggestions()` los cambia con `setState` y `if (!mounted) return;` después de cada `await`.
 - Cuando el contenido de un bloque es editado, `EditBlockScreen` devuelve la lista de textos por `Navigator.pop` y la Screen la guarda.
 
 ## Datos
@@ -53,7 +55,7 @@ El paso 2 del asistente deja de usar `suggestBlocks` y `typicalRecommendation`. 
 ## Errores
 
 - Buscando: "Buscando eventos similares…".
-- Sin sugerencias: "No hay sugerencias para este tipo de evento".
+- Sin sugerencias: "No hay sugerencias para este tipo de evento. Llena los bloques a mano." y los tres bloques en blanco, que se pueden aceptar, editar o rechazar.
 - Error: "No se pudieron generar las sugerencias" y el botón "Reintentar".
 - Aviso de configuración típica: "Tu organización no tiene eventos similares; esta es la configuración típica de un <tipo>".
 - Si falla guardar una decisión, el bloque conserva la decisión anterior y se muestra el error.
@@ -64,7 +66,7 @@ El paso 2 del asistente deja de usar `suggestBlocks` y `typicalRecommendation`. 
   - Prueba: `flutter analyze` sin errores; T-20 lo prueba en la app.
 - **T-19** `RecommendationsService.saveDecision`. · CA-4, CA-6 · depende de: T-18
   - Prueba: `flutter analyze` sin errores; T-20 lo prueba en la app.
-- **T-20** `RecommendationScreen` y `RecommendationPage` cargan desde el servicio, con carga, vacío, error, reintento y aviso típico; cada decisión se guarda; salen `history` y los datos simulados. · CA-1 a CA-8 · depende de: T-16, T-19
+- **T-20** `RecommendationScreen` y `RecommendationPage` cargan desde el servicio, con carga, vacío, error, reintento y aviso típico; cada decisión se guarda; salen `searchDelay` y `suggestBlocks`. · CA-1 a CA-8 · depende de: T-16, T-19
   - Prueba: crea un evento con historial y ves los bloques del evento similar más reciente; con una categoría sin historial ves el aviso típico; acepta, edita y rechaza y revisa `recommendation_blocks` en Supabase; sin internet ves el error y "Reintentar" vuelve a cargar; volver y entrar de nuevo no duplica la recomendación.
 - **T-21** Pruebas de F-04 con un servicio falso. · CA-1 a CA-8 · depende de: T-20
   - Prueba: `flutter test` pasa.

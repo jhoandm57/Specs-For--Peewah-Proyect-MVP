@@ -78,7 +78,7 @@ Lo escribe la skill `sdd-tecnicas` (tareas nuevas, `[ ]`) y lo marca la skill `s
   - Hecha: 2026-12-02
   - Archivos: lib/models/event.dart, lib/services/events_service.dart
   - Notas: `EventDraft`; ids de recomendación, bloque y `baseEventId` en el modelo; `eventColumns` los pide.
-- [x] **T-16** `NewEventScreen` y `NewEventPage` guardan el evento al pulsar "Siguiente", con "Guardando…", error que conserva los datos y reintento; sale `buildMockEventFromForm` · CA-1, CA-2, CA-3, CA-4, CA-5, CA-6 · depende de: T-15
+- [x] **T-16** `NewEventScreen` y `NewEventPage` guardan el evento al pulsar "Siguiente", con "Guardando…", error que conserva los datos y reintento, y actualizan la misma fila si se vuelve del paso 2 · CA-1, CA-2, CA-3, CA-4, CA-5, CA-6 · depende de: T-15
   - Hecha: 2026-12-02
   - Archivos: lib/screens/new_event_screen.dart, lib/pages/new_event_page.dart, lib/screens/events_screen.dart, lib/screens/event_detail_screen.dart
   - Notas: Al volver del paso 2 actualiza la misma fila con `updateEvent`.
@@ -97,7 +97,7 @@ Lo escribe la skill `sdd-tecnicas` (tareas nuevas, `[ ]`) y lo marca la skill `s
   - Hecha: 2026-12-02
   - Archivos: lib/services/recommendations_service.dart
   - Notas: `saveDecision(block, user)`: el bloque ya trae la decisión.
-- [x] **T-20** `RecommendationScreen` y `RecommendationPage` cargan desde el servicio, con carga, vacío, error, reintento y aviso típico; cada decisión se guarda; salen `history` y los datos simulados · CA-1 a CA-8 · depende de: T-16, T-19
+- [x] **T-20** `RecommendationScreen` y `RecommendationPage` cargan desde el servicio, con carga, vacío, error, reintento y aviso típico; cada decisión se guarda; salen `searchDelay` y `suggestBlocks` · CA-1 a CA-8 · depende de: T-16, T-19
   - Hecha: 2026-12-02
   - Archivos: lib/screens/recommendation_screen.dart, lib/pages/recommendation_page.dart, lib/data/mock_recommendations.dart
   - Notas: `history` solo se pasa al paso 3.
