@@ -1,6 +1,6 @@
 # Avance de la implementación · Recomendador de Eventos para Peewah
 
-Actualizado: 2026-12-01 · Hechas: 9 de 9
+Actualizado: 2026-12-02 · Hechas: 11 de 14
 
 Lo escribe la skill `sdd-tecnicas` (tareas nuevas, `[ ]`) y lo marca la skill `sdd-implementar` (`[x]`). Una tarea se marca cuando pasa `flutter analyze` sin errores. La prueba a mano la haces tú: si falla, desmárcala y vuelve a pedirla.
 
@@ -45,3 +45,20 @@ Lo escribe la skill `sdd-tecnicas` (tareas nuevas, `[ ]`) y lo marca la skill `s
   - Hecha: 2026-12-01
   - Archivos: `lib/screens/profile_screen.dart`
   - Notas: Las fotos viejas se quedan en el bucket.
+
+## TS-02 · Consultar eventos anteriores
+
+- [x] **T-10** `Event.fromMap`, `EventCodes` y `EventsService.fetchEvents` · CA-1, CA-2, CA-5 · depende de: T-01
+  - Hecha: 2026-12-02
+  - Archivos: `lib/models/event.dart`, `lib/services/events_service.dart` (nuevo)
+  - Notas: `suggested_content` y `final_content` se leen como arreglo JSON de textos (o un elemento por línea).
+- [ ] **T-11** `EventsScreen` y `EventsPage` cargan desde el servicio, con carga, vacío, error y reintentar; sale `mockEvents` · CA-1, CA-4, CA-7, CA-8 · depende de: T-10
+
+## TS-07 · Consultar, editar y eliminar un evento
+
+- [x] **T-12** `fetchEvent`, `updateEvent` y `deleteEvent` en `EventsService` · CA-3, CA-5 · depende de: T-10
+  - Hecha: 2026-12-02
+  - Archivos: `lib/services/events_service.dart`
+  - Notas: `updateEvent` busca el `category_id` por nombre de categoría.
+- [ ] **T-13** `EventDetailScreen` recarga el evento, y edita y elimina contra Supabase · CA-1, CA-2, CA-3, CA-4, CA-5 · depende de: T-11, T-12
+- [ ] **T-14** `AGENTS.md` y tests de eventos con un servicio falso · depende de: T-13
