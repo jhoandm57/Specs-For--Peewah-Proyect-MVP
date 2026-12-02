@@ -105,6 +105,20 @@ class EventCodes {
     _ => RecommendationBlockType.formulario,
   };
 
+  static String blockTypeValue(RecommendationBlockType type) => switch (type) {
+    RecommendationBlockType.formulario => 'form',
+    RecommendationBlockType.cronograma => 'schedule',
+    RecommendationBlockType.tareas => 'tasks',
+  };
+
+  static String decisionValue(RecommendationDecision decision) =>
+      switch (decision) {
+        RecommendationDecision.aceptado => 'accepted',
+        RecommendationDecision.editado => 'edited',
+        RecommendationDecision.rechazado => 'rejected',
+        RecommendationDecision.pendiente => 'pending',
+      };
+
   static SuggestedDateType dateType(String? value) => value == 'reminder'
       ? SuggestedDateType.recordatorio
       : SuggestedDateType.apertura;
@@ -190,6 +204,8 @@ class EventTask {
 }
 
 class RecommendationBlock {
+  /// Id de la fila en `recommendation_blocks`. Es nulo en los datos simulados.
+  final String? id;
   final RecommendationBlockType type;
   final RecommendationDecision decision;
   final List<String> suggestedItems;
@@ -197,6 +213,7 @@ class RecommendationBlock {
   final List<String> originEvents;
 
   const RecommendationBlock({
+    this.id,
     required this.type,
     required this.decision,
     required this.suggestedItems,
@@ -210,6 +227,7 @@ class RecommendationBlock {
         .whereType<String>()
         .toList();
     return RecommendationBlock(
+      id: map['id'] as String?,
       type: EventCodes.blockType(map['type'] as String?),
       decision: EventCodes.decision(map['decision'] as String?),
       suggestedItems: EventCodes.items(map['suggested_content'] as String?),
@@ -248,6 +266,7 @@ class RecommendationBlock {
     List<String>? originEvents,
   }) {
     return RecommendationBlock(
+      id: id,
       type: type,
       decision: decision ?? this.decision,
       suggestedItems: suggestedItems ?? this.suggestedItems,
@@ -316,11 +335,14 @@ class SuggestedDate {
 }
 
 class EventRecommendation {
+  /// Id de la fila en `recommendations`. Es nulo en los datos simulados.
+  final String? id;
   final List<RecommendationBlock> blocks;
   final List<SuggestedDate> dates;
   final bool simulated;
 
   const EventRecommendation({
+    this.id,
     required this.blocks,
     required this.dates,
     this.simulated = true,
@@ -333,6 +355,7 @@ class EventRecommendation {
     }
     final recommendation = rows.first;
     return EventRecommendation(
+      id: recommendation['id'] as String?,
       blocks: EventCodes.rows(recommendation['recommendation_blocks'])
           .map(RecommendationBlock.fromMap)
           .toList(),
@@ -344,10 +367,12 @@ class EventRecommendation {
   }
 
   EventRecommendation copyWith({
+    String? id,
     List<RecommendationBlock>? blocks,
     List<SuggestedDate>? dates,
   }) {
     return EventRecommendation(
+      id: id ?? this.id,
       blocks: blocks ?? this.blocks,
       dates: dates ?? this.dates,
       simulated: simulated,
@@ -365,6 +390,7 @@ class Event {
   final int registrations;
   final DateTime date;
   final EventStatus status;
+  final String? baseEventId;
   final String? baseEventName;
   final List<RegistrationField> registrationFields;
   final List<ScheduleActivity> schedule;
@@ -385,12 +411,15 @@ class Event {
     required this.schedule,
     required this.tasks,
     required this.recommendation,
+    this.baseEventId,
     this.baseEventName,
   });
 
   factory Event.fromMap(Map<String, dynamic> map) {
-    final category = map['categories'] as Map<String, dynamic>?;
-    final baseEvent = map['base_event'] as Map<String, dynamic>?;
+    // `rows` acepta un objeto o una lista, así no depende de cómo Supabase
+    // devuelva la relación.
+    final category = EventCodes.rows(map['categories']).firstOrNull;
+    final baseEvent = EventCodes.rows(map['base_event']).firstOrNull;
     final registrations = EventCodes.rows(map['registrations']);
     final fields = EventCodes.rows(map['form_fields'])
       ..sort(
@@ -416,6 +445,7 @@ class Event {
           : registrations.first['count'] as int? ?? 0,
       date: DateTime.parse(map['event_date'] as String),
       status: EventCodes.status(map['status'] as String?),
+      baseEventId: map['base_event_id'] as String?,
       baseEventName: baseEvent?['name'] as String?,
       registrationFields: fields.map(RegistrationField.fromMap).toList(),
       schedule: activities.map(ScheduleActivity.fromMap).toList(),
@@ -434,7 +464,9 @@ class Event {
     int? registrations,
     DateTime? date,
     EventStatus? status,
+    String? baseEventId,
     String? baseEventName,
+    bool clearBase = false,
     List<RegistrationField>? registrationFields,
     List<ScheduleActivity>? schedule,
     List<EventTask>? tasks,
@@ -450,11 +482,31 @@ class Event {
       registrations: registrations ?? this.registrations,
       date: date ?? this.date,
       status: status ?? this.status,
-      baseEventName: baseEventName ?? this.baseEventName,
+      baseEventId: clearBase ? null : baseEventId ?? this.baseEventId,
+      baseEventName: clearBase ? null : baseEventName ?? this.baseEventName,
       registrationFields: registrationFields ?? this.registrationFields,
       schedule: schedule ?? this.schedule,
       tasks: tasks ?? this.tasks,
       recommendation: recommendation ?? this.recommendation,
     );
   }
+}
+
+/// Datos del paso 1 del asistente (F-03), antes de guardar el evento.
+class EventDraft {
+  final String name;
+  final EventCategory category;
+  final EventModality modality;
+  final int estimatedAttendees;
+  final DateTime date;
+  final String? baseEventId;
+
+  const EventDraft({
+    required this.name,
+    required this.category,
+    required this.modality,
+    required this.estimatedAttendees,
+    required this.date,
+    this.baseEventId,
+  });
 }

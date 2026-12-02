@@ -26,6 +26,12 @@ class NewEventPage extends StatelessWidget {
   final String? dateError;
   final Event? baseEvent;
   final List<Event> availableEvents;
+
+  /// Verdadero mientras la Screen guarda el evento (F-03). Bloquea el botón.
+  final bool isSaving;
+
+  /// Mensaje de error al guardar; los datos del formulario se conservan.
+  final String? saveError;
   final ValueChanged<String> onNameChanged;
   final ValueChanged<String> onAttendeesChanged;
   final ValueChanged<EventCategory?> onCategoryChanged;
@@ -51,6 +57,8 @@ class NewEventPage extends StatelessWidget {
     this.dateError,
     required this.baseEvent,
     required this.availableEvents,
+    this.isSaving = false,
+    this.saveError,
     required this.onNameChanged,
     required this.onAttendeesChanged,
     required this.onCategoryChanged,
@@ -205,16 +213,22 @@ class NewEventPage extends StatelessWidget {
                       LayoutBuilder(
                         builder: (context, constraints) {
                           final isWide = constraints.maxWidth >= 560;
-                          final attendeesField = AppTextField(
-                            fieldKey: const Key('event_attendees_input'),
-                            initialValue: attendees,
-                            onChanged: onAttendeesChanged,
-                            keyboardType: TextInputType.number,
-                            textInputAction: TextInputAction.next,
-                            labelText: 'Número de asistentes *',
-                            hintText: 'Ej. 250',
-                            prefixIcon: Icons.people_outline,
-                            errorText: attendeesError,
+                          // La llave cambia con el evento base: el campo
+                          // solo lee initialValue al crearse, así que sin
+                          // ella no mostraría los asistentes del nuevo base.
+                          final attendeesField = KeyedSubtree(
+                            key: ValueKey('attendees-${baseEvent?.id}'),
+                            child: AppTextField(
+                              fieldKey: const Key('event_attendees_input'),
+                              initialValue: attendees,
+                              onChanged: onAttendeesChanged,
+                              keyboardType: TextInputType.number,
+                              textInputAction: TextInputAction.next,
+                              labelText: 'Número de asistentes *',
+                              hintText: 'Ej. 250',
+                              prefixIcon: Icons.people_outline,
+                              errorText: attendeesError,
+                            ),
                           );
                           final dateField = _DateField(
                             date: date,
@@ -243,7 +257,7 @@ class NewEventPage extends StatelessWidget {
                       ),
                       const SizedBox(height: 10),
                       const Text(
-                        'La fecha del evento debe ser futura y el número de asistentes mayor que cero.',
+                        'La fecha no puede ser anterior a hoy y el número de asistentes debe ser mayor que cero.',
                         style: TextStyle(
                           color: AppColors.gray500,
                           fontSize: 11.5,
@@ -254,6 +268,19 @@ class NewEventPage extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 20),
+                if (saveError != null) ...[
+                  Text(
+                    saveError!,
+                    key: const Key('save_event_error'),
+                    textAlign: TextAlign.right,
+                    style: const TextStyle(
+                      color: Color(0xFFB91C1C),
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                ],
                 Wrap(
                   alignment: WrapAlignment.end,
                   spacing: 10,
@@ -266,11 +293,13 @@ class NewEventPage extends StatelessWidget {
                     ),
                     PrimaryButton(
                       buttonKey: const Key('save_event_button'),
-                      onPressed: onSave,
+                      onPressed: isSaving ? null : onSave,
                       icon: isEditing
                           ? Icons.check_rounded
                           : Icons.arrow_forward_rounded,
-                      label: isEditing ? 'Guardar cambios' : 'Siguiente',
+                      label: isSaving
+                          ? 'Guardando…'
+                          : (isEditing ? 'Guardar cambios' : 'Siguiente'),
                     ),
                   ],
                 ),

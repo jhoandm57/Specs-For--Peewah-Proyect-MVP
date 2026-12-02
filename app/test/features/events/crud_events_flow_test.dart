@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import '../../helpers/fake_events_service.dart';
+import '../../helpers/fake_recommendations_service.dart';
 import '../../helpers/test_users.dart';
 import 'package:app/data/mock_events.dart';
 import 'package:app/models/event.dart';
@@ -42,6 +43,7 @@ void main() {
           home: EventsScreen(
             user: mockAdminUser,
             service: FakeEventsService(mockEvents),
+            recommendationsService: FakeRecommendationsService(),
           ),
         ),
       );
@@ -152,6 +154,7 @@ void main() {
           home: EventsScreen(
             user: mockAdminUser,
             service: FakeEventsService(mockEvents),
+            recommendationsService: FakeRecommendationsService(),
           ),
         ),
       );
@@ -217,6 +220,7 @@ void main() {
           home: EventsScreen(
             user: mockAdminUser,
             service: FakeEventsService(mockEvents),
+            recommendationsService: FakeRecommendationsService(),
           ),
         ),
       );
@@ -266,6 +270,7 @@ void main() {
           home: EventsScreen(
             user: mockAdminUser,
             service: FakeEventsService(mockEvents),
+            recommendationsService: FakeRecommendationsService(),
           ),
         ),
       );

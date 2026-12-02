@@ -25,14 +25,14 @@ class EventsService {
 
   static const eventColumns =
       'id, organization_id, name, modality, estimated_size, event_date, status, '
+      'base_event_id, '
       'categories(name), '
-      'base_event:events!base_event_id(name), '
       'registrations(count), '
       'form_fields(name, is_required, sort_order), '
       'activities(name, relative_day, activity_time), '
       'tasks(name, days_before_due, members(name)), '
-      'recommendations('
-      'recommendation_blocks(type, suggested_content, decision, final_content, '
+      'recommendations(id, '
+      'recommendation_blocks(id, type, suggested_content, decision, final_content, '
       'block_origins(events(name))), '
       'suggested_dates(type, suggested_days_before, decision, final_days_before))';
 
@@ -45,7 +45,7 @@ class EventsService {
           .eq('status', 'configured')
           .eq('is_typical', false)
           .order('event_date', ascending: false);
-      return rows.map(Event.fromMap).toList();
+      return (await _withBaseNames(rows)).map(Event.fromMap).toList();
     } catch (e) {
       throw _translate(e);
     }
@@ -59,6 +59,7 @@ class EventsService {
           .select(eventColumns)
           .eq('id', eventId)
           .maybeSingle();
+      if (row != null) row = (await _withBaseNames([row])).first;
     } catch (e) {
       throw _translate(e);
     }
@@ -70,23 +71,102 @@ class EventsService {
     return event;
   }
 
-  Future<Event> updateEvent(Event event) async {
+  /// Guarda el evento del paso 1 con estado `configuring` (F-03) y lo
+  /// devuelve con su id real.
+  Future<Event> createEvent(AuthUser user, EventDraft draft) async {
+    if (!user.isAdmin) {
+      throw const EventsServiceException(EventsError.noAccess);
+    }
+    try {
+      final categoryId = await _categoryId(draft.category);
+      final row = await _client
+          .from('events')
+          .insert({
+            'organization_id': user.organizationId,
+            'category_id': categoryId,
+            'base_event_id': draft.baseEventId,
+            'name': draft.name,
+            'modality': EventCodes.modalityValue(draft.modality),
+            'estimated_size': draft.estimatedAttendees,
+            'event_date': _dateValue(draft.date),
+            'status': 'configuring',
+            'is_typical': false,
+            'created_by': user.id,
+          })
+          .select(eventColumns)
+          .single();
+      return Event.fromMap((await _withBaseNames([row])).first);
+    } on EventsServiceException {
+      rethrow;
+    } catch (e) {
+      throw _translate(e);
+    }
+  }
+
+  /// Agrega a cada fila el nombre de su evento base. Se consulta aparte
+  /// porque una relación de la tabla consigo misma, dentro del `select`,
+  /// llega como lista y no como el evento padre.
+  Future<List<Map<String, dynamic>>> _withBaseNames(
+    List<Map<String, dynamic>> rows,
+  ) async {
+    final ids = {
+      for (final row in rows)
+        if (row['base_event_id'] is String) row['base_event_id'] as String,
+    };
+    if (ids.isEmpty) return rows;
+    final bases = await _client
+        .from('events')
+        .select('id, name')
+        .inFilter('id', ids.toList());
+    final names = {
+      for (final base in bases) base['id'] as String: base['name'] as String,
+    };
+    return [
+      for (final row in rows)
+        {
+          ...row,
+          'base_event': names[row['base_event_id']] == null
+              ? null
+              : {'name': names[row['base_event_id']]},
+        },
+    ];
+  }
+
+  Future<String> _categoryId(EventCategory category) async {
+    final categories = await _client.from('categories').select('id, name');
+    final match = categories.firstWhere(
+      (c) => EventCodes.category(c['name'] as String?) == category,
+      orElse: () => throw const EventsServiceException(EventsError.notFound),
+    );
+    return match['id'] as String;
+  }
+
+  Future<Event> updateEvent(AuthUser user, Event event) async {
+    if (!user.isAdmin || event.organizationId != user.organizationId) {
+      throw const EventsServiceException(EventsError.noAccess);
+    }
     try {
       final categories = await _client.from('categories').select('id, name');
       final category = categories.firstWhere(
         (c) => EventCodes.category(c['name'] as String?) == event.category,
         orElse: () => throw const EventsServiceException(EventsError.notFound),
       );
-      await _client
+      final updated = await _client
           .from('events')
           .update({
             'name': event.name,
             'category_id': category['id'],
+            'base_event_id': event.baseEventId,
             'modality': EventCodes.modalityValue(event.modality),
             'estimated_size': event.estimatedAttendees,
             'event_date': _dateValue(event.date),
           })
-          .eq('id', event.id);
+          .eq('id', event.id)
+          .eq('organization_id', user.organizationId)
+          .select('id');
+      if (updated.isEmpty) {
+        throw const EventsServiceException(EventsError.notFound);
+      }
       return event;
     } on EventsServiceException {
       rethrow;

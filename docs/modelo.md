@@ -1,6 +1,6 @@
 # Modelo de datos · Recomendador de Eventos para Peewah
 
-Versión 0.1.2 · 2026-12-01 · Basado en requisitos 0.4.0, architectural_spine 0.4.0 y las specs F-01 a F-09.
+Versión 0.1.3 · 2026-12-02 · Basado en requisitos 0.4.0, architectural_spine 0.4.0 y las specs F-01 a F-09.
 
 ## organizaciones
 
@@ -88,7 +88,7 @@ Versión 0.1.2 · 2026-12-01 · Basado en requisitos 0.4.0, architectural_spine 
 - tipo (formulario, cronograma o tareas)
 - contenido_sugerido (lo que devolvió el recomendador, AD-05)
 - decision (pendiente, aceptado, editado o rechazado; AD-07)
-- contenido_final (vacío si se aceptó o se rechazó)
+- contenido_final (lo que quedó tras decidir: igual al sugerido si se aceptó, lo editado si se editó, lista vacía si se rechazó; nulo mientras está pendiente)
 - decidido_por (FK a miembros)
 - decidido_en
 

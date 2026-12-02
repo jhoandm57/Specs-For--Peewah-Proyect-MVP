@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 
 import '../models/auth_user.dart';
-import '../data/mock_events.dart';
 import '../models/event.dart';
 import '../pages/new_event_page.dart';
+import '../services/events_service.dart';
+import '../services/recommendations_service.dart';
 import 'recommendation_screen.dart';
 
 /// Screen anfitriona del formulario de evento (F-03).
@@ -20,6 +21,11 @@ class NewEventScreen extends StatefulWidget {
   final ValueChanged<Event>? onEventCreated;
   final ValueChanged<Event>? onEventUpdated;
 
+  /// Servicios que guardan el evento y buscan las sugerencias. Si no llegan,
+  /// se usan los reales; los tests entregan unos en memoria.
+  final EventsService? service;
+  final RecommendationsService? recommendationsService;
+
   const NewEventScreen({
     super.key,
     required this.user,
@@ -28,6 +34,8 @@ class NewEventScreen extends StatefulWidget {
     this.eventToEdit,
     this.onEventCreated,
     this.onEventUpdated,
+    this.service,
+    this.recommendationsService,
   });
 
   @override
@@ -35,6 +43,8 @@ class NewEventScreen extends StatefulWidget {
 }
 
 class _NewEventScreenState extends State<NewEventScreen> {
+  // Solo se crea al guardar un evento nuevo; al editar nunca se usa.
+  late final EventsService _service = widget.service ?? EventsService();
   late Event? _baseEvent;
   String _name = '';
   String _attendees = '';
@@ -46,6 +56,18 @@ class _NewEventScreenState extends State<NewEventScreen> {
   // campos sin llenar. Desde ahí cada campo muestra su error, y el error se
   // quita solo en cuanto el campo se llena.
   bool _showErrors = false;
+
+  // Estado del guardado en Supabase (F-03). `_createdEvent` es el evento que
+  // ya se guardó: si la persona vuelve del paso 2 y cambia un dato, se
+  // actualiza esa misma fila en vez de crear otra.
+  bool _isSaving = false;
+  String? _saveError;
+  Event? _createdEvent;
+
+  // Verdadero desde que se cambia el tipo o la modalidad de un evento ya
+  // guardado hasta que el paso 2 logra armar las sugerencias nuevas. Si ese
+  // paso falla y la persona vuelve, la bandera sigue puesta.
+  bool _regeneratePending = false;
 
   List<Event> get _availableEvents {
     return widget.events
@@ -98,16 +120,21 @@ class _NewEventScreenState extends State<NewEventScreen> {
 
   Future<void> _pickDate() async {
     final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    // Al editar un evento que ya pasó, el primer día del selector es su
+    // fecha: si fuera hoy, el selector fallaría con una fecha inicial previa.
+    final first = _date != null && _date!.isBefore(today) ? _date! : today;
     final picked = await showDatePicker(
       context: context,
       initialDate: _date ?? now.add(const Duration(days: 30)),
-      firstDate: DateTime(now.year, now.month, now.day),
+      firstDate: first,
       lastDate: DateTime(now.year + 5, 12, 31),
       helpText: 'Selecciona la fecha del evento',
       cancelText: 'Cancelar',
       confirmText: 'Aceptar',
     );
 
+    if (!mounted) return;
     if (picked != null) {
       setState(() => _date = picked);
     }
@@ -144,7 +171,7 @@ class _NewEventScreenState extends State<NewEventScreen> {
     // para poder corregir otros datos de un evento que ya pasó.
     final today = DateUtils.dateOnly(DateTime.now());
     if (widget.eventToEdit == null && _date!.isBefore(today)) {
-      return 'La fecha del evento debe ser futura';
+      return 'La fecha no puede ser anterior a hoy';
     }
     return null;
   }
@@ -156,7 +183,7 @@ class _NewEventScreenState extends State<NewEventScreen> {
       _attendeesError != null ||
       _dateError != null;
 
-  void _save() {
+  Future<void> _save() async {
     // Valida antes de continuar: si falta algún campo obligatorio, se
     // muestran los errores y no se avanza.
     setState(() => _showErrors = true);
@@ -175,23 +202,87 @@ class _NewEventScreenState extends State<NewEventScreen> {
       return;
     }
 
-    final draft = buildMockEventFromForm(
-      name: _name,
-      category: _category,
-      modality: _modality,
-      attendees: _attendees,
-      date: _date,
-      baseEvent: _baseEvent,
+    if (_isSaving) return;
+    setState(() {
+      _isSaving = true;
+      _saveError = null;
+    });
+
+    final draft = EventDraft(
+      name: _name.trim(),
+      category: _category!,
+      modality: _modality!,
+      estimatedAttendees: int.parse(_attendees.trim()),
+      date: _date!,
+      baseEventId: _baseEvent?.id,
     );
 
+    try {
+      final created = _createdEvent;
+      // Si cambió el tipo o la modalidad, las sugerencias guardadas ya no
+      // corresponden al evento y el paso 2 las arma de nuevo.
+      if (created != null &&
+          (created.category != draft.category ||
+              created.modality != draft.modality)) {
+        _regeneratePending = true;
+      }
+      final saved = created == null
+          ? await _service.createEvent(widget.user, draft)
+          : await _service.updateEvent(
+              widget.user,
+              created.copyWith(
+                name: draft.name,
+                category: draft.category,
+                modality: draft.modality,
+                estimatedAttendees: draft.estimatedAttendees,
+                date: draft.date,
+                baseEventId: draft.baseEventId,
+                baseEventName: _baseEvent?.name,
+                clearBase: _baseEvent == null,
+              ),
+            );
+      if (!mounted) return;
+      setState(() {
+        _createdEvent = saved;
+        _isSaving = false;
+      });
+      _goToRecommendations(saved, regenerate: _regeneratePending);
+    } on EventsServiceException catch (e) {
+      if (!mounted) return;
+      // Los datos escritos se conservan para poder reintentar.
+      setState(() {
+        _isSaving = false;
+        _saveError = switch (e.error) {
+          EventsError.noAccess =>
+            'Solo un administrador puede configurar eventos.',
+          EventsError.notFound =>
+            'No se encontró el tipo de evento o el evento ya no existe',
+          EventsError.network => 'No se pudo guardar. Revisa tu conexión',
+          EventsError.unknown =>
+            'No se pudo guardar el evento. Revisa los datos e inténtalo de nuevo',
+        };
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _isSaving = false;
+        _saveError = 'No se pudo guardar. Revisa tu conexión';
+      });
+    }
+  }
+
+  void _goToRecommendations(Event saved, {required bool regenerate}) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => RecommendationScreen(
           user: widget.user,
-          draft: draft,
+          draft: saved,
           baseEvent: _baseEvent,
-          // El historial para las sugerencias es la misma lista recibida.
+          // Solo viaja hasta el paso 3, que todavía usa el historial.
           history: widget.events,
+          service: widget.recommendationsService,
+          regenerate: regenerate,
+          onGenerated: () => _regeneratePending = false,
           onEventCreated: widget.onEventCreated,
         ),
       ),
@@ -255,6 +346,8 @@ class _NewEventScreenState extends State<NewEventScreen> {
         dateError: _dateError,
         baseEvent: _baseEvent,
         availableEvents: _availableEvents,
+        isSaving: _isSaving,
+        saveError: _saveError,
         onNameChanged: (value) => setState(() => _name = value),
         onAttendeesChanged: (value) => setState(() => _attendees = value),
         onCategoryChanged: (value) => setState(() => _category = value),
